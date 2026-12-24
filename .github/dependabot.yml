@@ -1,0 +1,30 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    # Espera uma semana antes de propor uma versão recém-publicada.
+    cooldown:
+      default-days: 7
+    # Um PR só para minor e patch; cada major vem separada.
+    groups:
+      minor-e-patch:
+        update-types: [minor, patch]
+    ignore:
+      # O typescript-eslint 8 ainda não aceita TypeScript >= 6.1 (ADR 0003).
+      - dependency-name: typescript
+        versions: ['>=6.1']
+      # Os tipos acompanham o Node 24 do .nvmrc.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']

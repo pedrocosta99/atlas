@@ -20,7 +20,7 @@ Estado: ✅ passou · ❌ falhou · ⏳ ainda não se aplica
 
 | # | Check | Como verificar | Esperado | Última vez |
 | --- | --- | --- | --- | --- |
-| M0.1 | Monorepo instala e testa | `pnpm install && pnpm lint && pnpm test` | exit 0 | ⏳ |
+| M0.1 | Monorepo instala e testa | `pnpm install && pnpm lint && pnpm test` | exit 0 | ✅ 2026-12-24 |
 | M0.2 | Postgres local com pgvector | `docker compose -f infra/docker-compose.yml up -d` e `psql $DATABASE_URL -c "create extension if not exists vector"` | sem erro | ⏳ |
 | M0.3 | Health no ar | `curl -s -o /dev/null -w "%{http_code}" $ATLAS_URL/health` | 200 | ⏳ |
 | M0.4 | Login funciona em produção | manual: abrir `$ATLAS_URL`, logar | entra na tela inicial | ⏳ |

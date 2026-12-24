@@ -37,6 +37,7 @@ O usuário está aprendendo a ser AI engineer: seguir o fluxo também faz parte 
 
 ## Comandos
 - `pnpm dev` sobe web, api e worker
+- `pnpm check` roda formatação, lint, tipos e testes
 - `pnpm test` roda Vitest
 - `pnpm eval` roda as suítes Evalite
 - `pnpm db:migrate` aplica migrations

@@ -6,8 +6,8 @@ Legenda: 🎓 aprender (você faz, Claude explica e revisa) · 🔨 construir (C
 
 **Marco atual:** 0 · Fundação no ar
 
-1. 🎓 Decidir onde fica a chave do Gemini (ver "Decisões pendentes" no HANDOFF), criá-la no AI Studio e pôr um limite de gasto mensal no Anthropic Console. São os tetos de custo que faltam da seção 2 do guide. 🧰 `grilling`, se quiser ser questionado
-2. 🔨 Esqueleto do monorepo: pnpm workspaces, Turborepo, ESLint, Prettier, Vitest, `.nvmrc` com Node 24. Pronto quando o check M0.1 passar. 🧰 `/code-review` no PR
-3. 🎓 `infra/docker-compose.yml` com `pgvector/pgvector` e a primeira migration Drizzle. Pronto quando o check M0.2 passar.
+1. 🎓 Revisar o esqueleto do monorepo (branch `claude/monorepo-skeleton`) e fazer o merge na `main`. 🧰 `/code-review`
+2. 🎓 `infra/docker-compose.yml` com `pgvector/pgvector` e a primeira migration Drizzle. Pronto quando o check M0.2 passar.
+3. 🎓 Tetos de custo: criar a chave do Gemini num projeto separado sem faturamento (a antiga já foi apagada) e pôr o limite de US$ 10/mês no Anthropic Console, antes de criar a `ANTHROPIC_API_KEY`.
 
 Depois disso: Hono com `/health` e login (ADR 0002), Dockerfile, e deploy no Cloud Run com scripts parametrizados (ADR 0001).

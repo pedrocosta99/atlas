@@ -9,8 +9,9 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 ## Onde parei
 - Rodei `/grill-with-docs` sobre o Marco 0 e todas as decisões abaixo foram fechadas.
 - Pasta renomeada de `~/dev/ai-engineer` para `~/dev/atlas`. Repositório `atlas` criado no GitHub e enviado.
-- Projeto GCP `atlas-dev-qhc7` ("Atlas dev") criado, com faturamento ligado. Config `gcloud` `atlas-dev` criada (não ativada por padrão). Orçamento "Atlas (todos os ambientes)" de R$ 110 com alertas em 50/90/100%.
-- Ainda não há código.
+- Projeto GCP `atlas-dev-qhc7` ("Atlas dev") criado. **Sem conta de faturamento vinculada** (visto pelo usuário no console em 2026-12-24; antes constava como ligado). Config `gcloud` `atlas-dev` criada (não ativada por padrão). Orçamento "Atlas (todos os ambientes)" de R$ 110 com alertas em 50/90/100%.
+- Esqueleto do monorepo criado (`apps/api`, `packages/db`), check M0.1 passando. Ver [ADR 0003](adr/0003-monorepo-pnpm-turborepo.md). Branch `claude/monorepo-skeleton`, aguardando revisão.
+- CI (`.github/workflows/ci.yml`) e Dependabot mensal criados. Falta ligar no GitHub: secret scanning, push protection, Dependabot security updates e a regra da `main` exigindo PR e o check `quality`. Depois, provar o M0.5.
 
 ## Decisões do Marco 0 (grill de 2026-12-23/24)
 - **Node 24 LTS**, não o 22 do guide (o 22 está em maintenance até abr/2027).
@@ -19,17 +20,20 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 - **Região:** `us-central1` no GCP (a mais barata, com free tier do Cloud Storage); Neon em `aws-us-east-2`. Latência não importa.
 - **Auth:** Better Auth + Google OAuth + allowlist em `AUTH_ALLOWED_EMAILS` (Secret Manager). Consentimento *External*, *In production*, escopos básicos. Allowlist vira tabela no Marco 3. Ver [ADR 0002](adr/0002-auth-google-oauth-allowlist.md).
 - **Orçamento:** US$ 20/mês filtrado pelos projetos do Atlas. Como a conta de faturamento é em BRL, ficou R$ 110. Ao criar o prod, adicione-o ao filtro.
+- **Chave do Gemini:** em um projeto separado, sem faturamento, só para o free tier. Assim o pior caso é um 429, não uma cobrança. Só documentos públicos ou fictícios. A chave antiga, do `atlas-dev-qhc7`, foi apagada pelo usuário. Falta confirmar que a nova existe no projeto separado.
+- **Limite da Anthropic:** US$ 10/mês. O usuário vai aplicar depois; lembrar antes de criar a `ANTHROPIC_API_KEY`.
 
 ## Pela metade
 - Nada.
 
 ## Decisões pendentes
-- **Onde criar a chave do Gemini.** O guide diz "no mesmo projeto" e também "sem faturamento", mas o `atlas-dev-qhc7` já tem faturamento (o Cloud Run exige). Opções: um projeto separado sem faturamento só para a chave do free tier, ou aceitar o tier pago no `atlas-dev-qhc7`.
+- Nenhuma.
 
 ## Dúvidas abertas
 - Nenhuma.
 
 ## Quebrado / atenção
 - O `ant` CLI não está instalado.
+- O `atlas-dev-qhc7` precisa de uma conta de faturamento antes do deploy no Cloud Run. Ao vincular, confira se o orçamento (G3) ainda inclui o projeto.
 - Os alertas do orçamento não cortam o gasto: os tetos reais são `max-instances=2` no Cloud Run e os limites de gasto do Gemini e da Anthropic.
 - Para as skills do projeto aparecerem como comandos, abra o Claude Code em `~/dev/atlas`.
