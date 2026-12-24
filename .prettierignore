@@ -2,3 +2,5 @@ pnpm-lock.yaml
 # Textos do fluxo e skills: escritos à mão, sem reformatar.
 *.md
 .claude/
+# Gerado pelo Drizzle Kit.
+packages/db/migrations/meta/

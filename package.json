@@ -12,7 +12,9 @@
     "test": "turbo run test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "pnpm format:check && turbo run lint typecheck test"
+    "check": "pnpm format:check && turbo run lint typecheck test",
+    "db:generate": "pnpm --filter @atlas/db db:generate",
+    "db:migrate": "pnpm --filter @atlas/db db:migrate"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
