@@ -5,7 +5,13 @@
     "dev": {
       "cache": false,
       "persistent": true,
-      "passThroughEnv": ["PORT", "DATABASE_URL"]
+      "passThroughEnv": [
+        "PORT",
+        "DATABASE_URL",
+        "BETTER_AUTH_*",
+        "GOOGLE_CLIENT_*",
+        "AUTH_ALLOWED_EMAILS"
+      ]
     },
     "transit": {
       "dependsOn": ["^transit"]
