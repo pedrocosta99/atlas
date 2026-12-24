@@ -10,8 +10,9 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 - Rodei `/grill-with-docs` sobre o Marco 0 e todas as decisões abaixo foram fechadas.
 - Pasta renomeada de `~/dev/ai-engineer` para `~/dev/atlas`. Repositório `atlas` criado no GitHub e enviado.
 - Projeto GCP `atlas-dev-qhc7` ("Atlas dev") criado. **Sem conta de faturamento vinculada** (visto pelo usuário no console em 2026-12-24; antes constava como ligado). Config `gcloud` `atlas-dev` criada (não ativada por padrão). Orçamento "Atlas (todos os ambientes)" de R$ 110 com alertas em 50/90/100%.
-- Esqueleto do monorepo criado (`apps/api`, `packages/db`), check M0.1 passando. Ver [ADR 0003](adr/0003-monorepo-pnpm-turborepo.md). Branch `claude/monorepo-skeleton`, aguardando revisão.
-- CI (`.github/workflows/ci.yml`) e Dependabot mensal criados. Falta ligar no GitHub: secret scanning, push protection, Dependabot security updates e a regra da `main` exigindo PR e o check `quality`. Depois, provar o M0.5.
+- Esqueleto do monorepo criado (`apps/api`, `packages/db`), check M0.1 passando. Ver [ADR 0003](adr/0003-monorepo-pnpm-turborepo.md). Na `main` pelo PR #1.
+- CI (`.github/workflows/ci.yml`) e Dependabot mensal criados. A regra da `main` já bloqueia force push e exclusão. O usuário decidiu ficar só com isso (2026-12-24): o CI avisa, mas não bloqueia o merge. Confira se o `quality` está verde antes de cada merge.
+- `infra/docker-compose.yml` escrito (branch `claude/postgres-local`), executado pelo usuário com sucesso. Primeira migration Drizzle (`0000_enable-pgvector`) criada e aplicada pelo usuário no Postgres local (M0.2 passou).
 
 ## Decisões do Marco 0 (grill de 2026-12-23/24)
 - **Node 24 LTS**, não o 22 do guide (o 22 está em maintenance até abr/2027).

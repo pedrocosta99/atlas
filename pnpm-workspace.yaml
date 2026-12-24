@@ -9,3 +9,7 @@ catalog:
   # O typescript-eslint 8 ainda não aceita TypeScript >= 6.1.
   typescript: ~6.0.3
   vitest: ^5.1.2
+
+# O esbuild (usado pelo drizzle-kit) funciona sem o script de instalação dele.
+allowBuilds:
+  esbuild: false

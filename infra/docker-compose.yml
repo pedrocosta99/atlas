@@ -1,0 +1,25 @@
+# Banco só para desenvolvimento local; na nuvem o banco é o Neon.
+name: atlas
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18
+    environment:
+      POSTGRES_USER: atlas
+      # Senha fixa só porque a porta abaixo aceita apenas conexões desta máquina.
+      POSTGRES_PASSWORD: atlas
+      POSTGRES_DB: atlas
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      # Até o Postgres 17 o caminho era /var/lib/postgresql/data; mudou no 18.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Via TCP: durante a criação do banco, o Postgres só responde pelo socket.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U atlas -d atlas']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:

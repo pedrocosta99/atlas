@@ -21,10 +21,10 @@ Estado: ✅ passou · ❌ falhou · ⏳ ainda não se aplica
 | # | Check | Como verificar | Esperado | Última vez |
 | --- | --- | --- | --- | --- |
 | M0.1 | Monorepo instala e testa | `pnpm install && pnpm lint && pnpm test` | exit 0 | ✅ 2026-12-24 |
-| M0.2 | Postgres local com pgvector | `docker compose -f infra/docker-compose.yml up -d` e `psql $DATABASE_URL -c "create extension if not exists vector"` | sem erro | ⏳ |
+| M0.2 | Postgres local com pgvector | `docker compose -f infra/docker-compose.yml up -d` e `pnpm db:migrate` | sem erro | ✅ 2026-12-24 |
 | M0.3 | Health no ar | `curl -s -o /dev/null -w "%{http_code}" $ATLAS_URL/health` | 200 | ⏳ |
 | M0.4 | Login funciona em produção | manual: abrir `$ATLAS_URL`, logar | entra na tela inicial | ⏳ |
-| M0.5 | CI bloqueia PR quebrado | PR de teste com um teste falhando | check vermelho, merge bloqueado | ⏳ |
+| M0.5 | CI bloqueia PR quebrado | PR de teste com um teste falhando | check vermelho, merge bloqueado | ➖ dispensado pelo usuário em 2026-12-24: o CI avisa, sem bloquear |
 | M0.6 | Deploy sem chave JSON | `gcloud iam service-accounts keys list --iam-account=<deployer>` | só chaves gerenciadas pelo Google | ⏳ |
 
 ## Marco 1 · Primeira chamada de LLM
