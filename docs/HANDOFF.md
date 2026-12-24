@@ -10,7 +10,7 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 - Rodei `/grill-with-docs` sobre o Marco 0 e todas as decisões abaixo foram fechadas.
 - Pasta renomeada de `~/dev/ai-engineer` para `~/dev/atlas`. Repositório `atlas` criado no GitHub e enviado.
 - Projeto GCP `atlas-dev-qhc7` ("Atlas dev") criado. **Sem conta de faturamento vinculada** (visto pelo usuário no console em 2026-12-24; antes constava como ligado). Config `gcloud` `atlas-dev` criada (não ativada por padrão). Orçamento "Atlas (todos os ambientes)" de R$ 110 com alertas em 50/90/100%.
-- Ainda não há código.
+- Esqueleto do monorepo criado (`apps/api`, `packages/db`), check M0.1 passando. Ver [ADR 0003](adr/0003-monorepo-pnpm-turborepo.md). Branch `claude/monorepo-skeleton`, aguardando revisão.
 
 ## Decisões do Marco 0 (grill de 2026-12-23/24)
 - **Node 24 LTS**, não o 22 do guide (o 22 está em maintenance até abr/2027).
@@ -19,8 +19,8 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 - **Região:** `us-central1` no GCP (a mais barata, com free tier do Cloud Storage); Neon em `aws-us-east-2`. Latência não importa.
 - **Auth:** Better Auth + Google OAuth + allowlist em `AUTH_ALLOWED_EMAILS` (Secret Manager). Consentimento *External*, *In production*, escopos básicos. Allowlist vira tabela no Marco 3. Ver [ADR 0002](adr/0002-auth-google-oauth-allowlist.md).
 - **Orçamento:** US$ 20/mês filtrado pelos projetos do Atlas. Como a conta de faturamento é em BRL, ficou R$ 110. Ao criar o prod, adicione-o ao filtro.
-- **Chave do Gemini:** em um projeto separado, sem faturamento, só para o free tier. Assim o pior caso é um 429, não uma cobrança. Só documentos públicos ou fictícios. A chave atual está no `atlas-dev-qhc7`, hoje no free tier. Falta criar a nova no projeto separado e apagar a antiga, antes de vincular o faturamento.
-- **Limite da Anthropic:** US$ 10/mês. Falta aplicar no Console.
+- **Chave do Gemini:** em um projeto separado, sem faturamento, só para o free tier. Assim o pior caso é um 429, não uma cobrança. Só documentos públicos ou fictícios. A chave antiga, do `atlas-dev-qhc7`, foi apagada pelo usuário. Falta confirmar que a nova existe no projeto separado.
+- **Limite da Anthropic:** US$ 10/mês. O usuário vai aplicar depois; lembrar antes de criar a `ANTHROPIC_API_KEY`.
 
 ## Pela metade
 - Nada.

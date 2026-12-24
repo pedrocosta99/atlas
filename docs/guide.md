@@ -192,7 +192,7 @@ Cada marco tem quatro partes: o que construir, a prática do dia a dia de AI eng
 ### Marco 0 · Semana 1 · Fundação no ar
 
 Construir:
-- [ ] Monorepo com pnpm workspaces e Turborepo, ESLint, Prettier, Vitest.
+- [x] Monorepo com pnpm workspaces e Turborepo, ESLint, Prettier, Vitest.
 - [ ] `infra/docker-compose.yml` com a imagem `pgvector/pgvector` e Drizzle com a primeira migration.
 - [ ] Hono com `/health` e login com Better Auth + Google OAuth e allowlist de e-mails (ADR 0002).
 - [ ] React com tela de login, servido pelo próprio Hono em produção.
