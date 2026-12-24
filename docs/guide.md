@@ -69,7 +69,7 @@ Conta rápida para calibrar: 1.000 perguntas por mês, com 4 mil tokens de entra
 
 ### Proteções de custo (faça no dia 1)
 
-- [ ] Google Cloud: Billing > Budgets & alerts, orçamento de US$ 10 com alertas em 50%, 90% e 100%.
+- [x] Google Cloud: Billing > Budgets & alerts, orçamento "Atlas (todos os ambientes)" de R$ 110 (~US$ 20; a conta de faturamento é em BRL) filtrado pelos projetos do Atlas, com alertas em 50%, 90% e 100%.
 - [ ] Cloud Run: `--max-instances=2` e `--min-instances=0` em todo serviço.
 - [ ] Anthropic Console: limite de gasto mensal baixo na organização ou workspace (por exemplo, US$ 10).
 - [ ] Gemini: comece sem faturamento ativado no projeto do AI Studio; assim o máximo que acontece é um 429.
@@ -84,7 +84,7 @@ Conta rápida para calibrar: 1.000 perguntas por mês, com 4 mil tokens de entra
 
 | Ferramenta | Para que | Comando ou fonte |
 | --- | --- | --- |
-| Node.js 22 LTS e pnpm | Monorepo TypeScript | `corepack enable` |
+| Node.js 24 LTS e pnpm (fixado em `.nvmrc` e `engines`) | Monorepo TypeScript | `corepack enable` |
 | Docker Desktop | Postgres e Langfuse locais | docker.com |
 | Google Cloud CLI | Deploy e segredos | `gcloud init` |
 | GitHub CLI | Repositório e Actions | `gh auth login` |
@@ -95,10 +95,10 @@ Conta rápida para calibrar: 1.000 perguntas por mês, com 4 mil tokens de entra
 
 | Serviço | Onde | Variável no `.env` |
 | --- | --- | --- |
-| Google Cloud | Projeto `atlas-dev`, ativar Cloud Run, Artifact Registry, Cloud Build, Secret Manager, Cloud Storage, Cloud Scheduler | `GCP_PROJECT_ID`, `GCP_REGION=us-central1` |
+| Google Cloud | Projeto `atlas-dev-qhc7` (config `gcloud` `atlas-dev`; ver ADR 0001), ativar Cloud Run, Artifact Registry, Cloud Build, Secret Manager, Cloud Storage, Cloud Scheduler | `GCP_PROJECT_ID`, `GCP_REGION=us-central1` |
 | Gemini API | AI Studio > Get API key, no mesmo projeto | `GOOGLE_GENERATIVE_AI_API_KEY` |
 | Anthropic | Console da Claude Platform (é separado da assinatura do claude.ai). No terminal, `ant auth login` faz login pelo navegador; para o deploy, crie uma API key | `ANTHROPIC_API_KEY` |
-| Neon | Projeto `atlas`, branch `dev` e branch `main` | `DATABASE_URL` |
+| Neon | Projeto `atlas-dev`, região `aws-us-east-2`, branch `main` (o dev do dia a dia é o Postgres local) | `DATABASE_URL` |
 | Langfuse Cloud | Projeto `atlas`, Settings > API keys | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASEURL` |
 | PostHog | Projeto `atlas` | `POSTHOG_KEY` |
 
@@ -194,7 +194,7 @@ Cada marco tem quatro partes: o que construir, a prática do dia a dia de AI eng
 Construir:
 - [ ] Monorepo com pnpm workspaces e Turborepo, ESLint, Prettier, Vitest.
 - [ ] `infra/docker-compose.yml` com a imagem `pgvector/pgvector` e Drizzle com a primeira migration.
-- [ ] Hono com `/health` e login simples (Better Auth ou magic link).
+- [ ] Hono com `/health` e login com Better Auth + Google OAuth e allowlist de e-mails (ADR 0002).
 - [ ] React com tela de login, servido pelo próprio Hono em produção.
 - [ ] Dockerfile multi-stage e deploy no Cloud Run com `min-instances=0`.
 - [ ] GitHub Actions: lint e testes no PR, deploy no merge para `main` (Workload Identity Federation, sem chave JSON).
@@ -255,7 +255,7 @@ Construir:
 - [ ] Bloquear merge se a taxa de acerto cair mais que 5 pontos.
 - [ ] Datasets sincronizados com o Langfuse para ver experimentos lado a lado.
 - [ ] **Comparação de modelos**: rode a mesma suíte com Gemini Flash-Lite, Gemini Flash, Claude Haiku 5.5 e Claude Sonnet 5.5. Calcule custo por resposta correta (custo total dividido pelos acertos).
-- [ ] Escreva o ADR 001: qual modelo o Atlas usa para chat e por quê, com os números.
+- [ ] Escreva um ADR em `docs/adr/`: qual modelo o Atlas usa para chat e por quê, com os números.
 
 Prática treinada: decisão de modelo baseada em custo e qualidade.
 Ferramentas: Evalite, GitHub Actions, Langfuse Experiments, Claude API (gasto esperado de poucos dólares).

@@ -1,6 +1,6 @@
 ---
 name: session-end
-description: Fecha uma sessão de trabalho no Atlas (repo ai-engineer). Reescreve HANDOFF.md e NOW.md, adiciona uma linha no LOG.md, marca os checkboxes do guide e atualiza CHECKS, TOOLS, SKILLS e experiments quando algo mudou. Use quando o usuário disser "encerrar", "vou parar", "fim de sessão", "salva o contexto" ou /session-end, ou antes de um /clear no ai-engineer.
+description: Fecha uma sessão de trabalho no Atlas (repo atlas). Reescreve HANDOFF.md e NOW.md, adiciona uma linha no LOG.md, marca os checkboxes do guide e atualiza CHECKS, TOOLS, SKILLS e experiments quando algo mudou. Use quando o usuário disser "encerrar", "vou parar", "fim de sessão", "salva o contexto" ou /session-end, ou antes de um /clear no atlas.
 ---
 
 # Fim de sessão do Atlas

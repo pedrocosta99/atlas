@@ -4,17 +4,17 @@ Ferramentas, contas, MCPs e skills: o estado de cada um. **Nunca escreva um segr
 
 Estado: ✅ funcionando · ⚠️ instalado ou criado, mas não testado · ❌ falta · 🔍 avaliar se vale
 
-Última revisão: 2026-12-23
+Última revisão: 2026-12-24
 
 ## CLIs locais
 
 | Ferramenta | Estado | Versão | Nota |
 | --- | --- | --- | --- |
-| Node.js | ⚠️ | 24.4.1 | O guide pede 22 LTS. Decidir (ver HANDOFF) |
+| Node.js | ✅ | 24.4.1 | Decidido: Node 24 LTS (`.nvmrc` e `engines` entram com o monorepo) |
 | pnpm | ✅ | 10.34.7 | |
 | Docker | ⚠️ | 28.3.2 | Conferir se o Docker Desktop está rodando |
-| gcloud | ⚠️ | 594.0.0 | Falta criar a config `atlas-dev` (`gcloud config configurations create atlas-dev`) |
-| gh | ❌ | 2.76.0 | Token inválido: rode `gh auth login` |
+| gcloud | ✅ | 594.0.0 | Config `atlas-dev` criada (projeto `atlas-dev-qhc7`, região `us-central1`), não ativada por padrão: use `--configuration=atlas-dev` ou `gcloud config configurations activate atlas-dev` |
+| gh | ✅ | 2.76.0 | Logado como `pedrocosta99` (keyring) |
 | Claude Code | ✅ | 2.1.354 | |
 | ant (Anthropic CLI) | ❌ | - | Instalar para login no Console pelo navegador |
 
@@ -22,13 +22,13 @@ Estado: ✅ funcionando · ⚠️ instalado ou criado, mas não testado · ❌ f
 
 | Serviço | Estado | Credencial guardada em | Limite / custo | Painel de gasto |
 | --- | --- | --- | --- | --- |
-| GCP projeto `atlas-dev` | ❌ | config `gcloud` `atlas-dev` | Orçamento US$ 10 | Billing > Reports |
+| GCP projeto `atlas-dev-qhc7` | ⚠️ | config `gcloud` `atlas-dev` | Orçamento "Atlas (todos os ambientes)" R$ 110 (~US$ 20), alertas 50/90/100% | Billing > Reports |
 | Gemini API (AI Studio) | ❌ | `.env` local + Secret Manager | Free tier, sem faturamento (só 429) | AI Studio > Usage |
 | Anthropic Console | ❌ | `.env` local + Secret Manager | Limite mensal de US$ 10 | Console > Usage |
 | Neon (`atlas`, branches `dev` e `main`) | ❌ | `.env` local + Secret Manager | Free: 1 GB, 100 CU-h | Neon > Usage |
 | Langfuse Cloud Hobby | ❌ | `.env` local + Secret Manager | 50 mil unidades por mês | Langfuse > Usage |
 | PostHog | ❌ | `.env` local | Free tier | PostHog > Billing |
-| GitHub repo `ai-engineer` | ❌ | gh keyring; deploy via WIF (sem chave) | Actions grátis em repo privado até o limite | Settings > Billing |
+| GitHub repo `pedrocosta99/atlas` (público) | ✅ | gh keyring; deploy via WIF (sem chave) | Actions grátis em repo público | Settings > Billing |
 
 ## MCPs (servidores que o Claude Code usa durante o desenvolvimento)
 

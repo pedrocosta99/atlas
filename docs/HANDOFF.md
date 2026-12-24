@@ -2,25 +2,34 @@
 
 Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o histórico fica em `LOG.md`.
 
-**Última sessão:** 2026-12-23
-**Marco:** 0 (não iniciado)
-**Branch:** nenhuma (o repositório ainda não usa git)
+**Última sessão:** 2026-12-24
+**Marco:** 0 · Fundação no ar (em andamento)
+**Branch:** `main` em `github.com/pedrocosta99/atlas` (público)
 
 ## Onde parei
-- Criei a estrutura de docs do fluxo de trabalho (NOW, HANDOFF, CHECKS, TOOLS, SKILLS, LOG, experiments), as skills `/session-start` e `/session-end` e um hook `SessionStart` que injeta NOW e HANDOFF no contexto.
+- Rodei `/grill-with-docs` sobre o Marco 0 e todas as decisões abaixo foram fechadas.
+- Pasta renomeada de `~/dev/ai-engineer` para `~/dev/atlas`. Repositório `atlas` criado no GitHub e enviado.
+- Projeto GCP `atlas-dev-qhc7` ("Atlas dev") criado, com faturamento ligado. Config `gcloud` `atlas-dev` criada (não ativada por padrão). Orçamento "Atlas (todos os ambientes)" de R$ 110 com alertas em 50/90/100%.
 - Ainda não há código.
+
+## Decisões do Marco 0 (grill de 2026-12-23/24)
+- **Node 24 LTS**, não o 22 do guide (o 22 está em maintenance até abr/2027).
+- **Um projeto GCP de dev agora**, prod replicado depois por scripts `gcloud` parametrizados por `PROJECT_ID`/`REGION` em `infra/cloudrun/`. OpenTofu só quando o prod entrar. Ver [ADR 0001](adr/0001-um-projeto-gcp-dev-replicavel.md).
+- **Nomes:** repositório e pasta `atlas`; recursos `atlas-*` (`atlas-api`, `atlas-worker`, projeto Neon `atlas-dev`, Langfuse `atlas`). Prod futuro: `atlas-prd-…`.
+- **Região:** `us-central1` no GCP (a mais barata, com free tier do Cloud Storage); Neon em `aws-us-east-2`. Latência não importa.
+- **Auth:** Better Auth + Google OAuth + allowlist em `AUTH_ALLOWED_EMAILS` (Secret Manager). Consentimento *External*, *In production*, escopos básicos. Allowlist vira tabela no Marco 3. Ver [ADR 0002](adr/0002-auth-google-oauth-allowlist.md).
+- **Orçamento:** US$ 20/mês filtrado pelos projetos do Atlas. Como a conta de faturamento é em BRL, ficou R$ 110. Ao criar o prod, adicione-o ao filtro.
 
 ## Pela metade
 - Nada.
 
 ## Decisões pendentes
-- Framework de workflow: `mattpocock/skills` (recomendado em `SKILLS.md`) ou `obra/superpowers`. Não instalar os dois.
-- Node 22 LTS (o que o guide pede) ou o Node 24 já instalado.
-- Login: Better Auth ou magic link.
+- **Onde criar a chave do Gemini.** O guide diz "no mesmo projeto" e também "sem faturamento", mas o `atlas-dev-qhc7` já tem faturamento (o Cloud Run exige). Opções: um projeto separado sem faturamento só para a chave do free tier, ou aceitar o tier pago no `atlas-dev-qhc7`.
 
 ## Dúvidas abertas
 - Nenhuma.
 
 ## Quebrado / atenção
-- O token do `gh` está inválido: rode `gh auth login` antes de criar o repositório.
 - O `ant` CLI não está instalado.
+- Os alertas do orçamento não cortam o gasto: os tetos reais são `max-instances=2` no Cloud Run e os limites de gasto do Gemini e da Anthropic.
+- Para as skills do projeto aparecerem como comandos, abra o Claude Code em `~/dev/atlas`.

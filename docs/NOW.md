@@ -6,8 +6,8 @@ Legenda: 🎓 aprender (você faz, Claude explica e revisa) · 🔨 construir (C
 
 **Marco atual:** 0 · Fundação no ar
 
-1. ✅ ~~Ler `docs/SKILLS.md`, abrir o repositório `mattpocock/skills` no GitHub, ler o `SKILL.md` de `grill-with-docs`, `teach` e `handoff`, e só então instalar. 🧰 nenhuma: o exercício é revisar uma skill de terceiros antes de rodá-la.~~ Feito em 23 dez 2026: instaladas `grill-with-docs`, `grilling`, `domain-modeling`, `teach` e `ci-cd-and-automation` (ver `TOOLS.md`).
-2. 🎓 Rodar `/grill-with-docs` sobre `docs/guide.md`, focando no Marco 0: deixar o Claude te questionar até as decisões ficarem claras (auth, nome do projeto GCP, Node 22 ou 24). Registrar as respostas no `HANDOFF.md`. 🧰 `grill-with-docs`
-3. 🔨 Rodar `gh auth login` (o token atual está inválido), depois `git init` e criar um repositório privado `ai-engineer` no GitHub. 🧰 `/code-review` no primeiro commit, para ver como ela funciona
+1. 🎓 Decidir onde fica a chave do Gemini (ver "Decisões pendentes" no HANDOFF), criá-la no AI Studio e pôr um limite de gasto mensal no Anthropic Console. São os tetos de custo que faltam da seção 2 do guide. 🧰 `grilling`, se quiser ser questionado
+2. 🔨 Esqueleto do monorepo: pnpm workspaces, Turborepo, ESLint, Prettier, Vitest, `.nvmrc` com Node 24. Pronto quando o check M0.1 passar. 🧰 `/code-review` no PR
+3. 🎓 `infra/docker-compose.yml` com `pgvector/pgvector` e a primeira migration Drizzle. Pronto quando o check M0.2 passar.
 
-Depois disso: proteções de custo da seção 2 do guide (orçamento e alertas), antes de qualquer código.
+Depois disso: Hono com `/health` e login (ADR 0002), Dockerfile, e deploy no Cloud Run com scripts parametrizados (ADR 0001).

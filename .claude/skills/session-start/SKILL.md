@@ -1,6 +1,6 @@
 ---
 name: session-start
-description: Abre uma sessão de trabalho no Atlas (repo ai-engineer). Lê NOW.md e HANDOFF.md, roda os checks baratos do marco atual e mostra um briefing curto com a próxima ação. Use quando o usuário disser "começar", "bora", "onde paramos", "o que faço agora" ou /session-start, ou no início de uma sessão no ai-engineer antes de qualquer outra tarefa.
+description: Abre uma sessão de trabalho no Atlas (repo atlas). Lê NOW.md e HANDOFF.md, roda os checks baratos do marco atual e mostra um briefing curto com a próxima ação. Use quando o usuário disser "começar", "bora", "onde paramos", "o que faço agora" ou /session-start, ou no início de uma sessão no atlas antes de qualquer outra tarefa.
 ---
 
 # Início de sessão do Atlas

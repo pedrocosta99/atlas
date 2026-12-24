@@ -10,9 +10,9 @@ Estado: ✅ passou · ❌ falhou · ⏳ ainda não se aplica
 
 | # | Check | Como verificar | Esperado | Última vez |
 | --- | --- | --- | --- | --- |
-| G1 | Nenhum segredo commitado | `git grep -n -e sk-ant- -e AIza -e sk-lf- -e npg_` | sem resultado | ⏳ |
+| G1 | Nenhum segredo commitado | `git grep -n -e sk-ant- -e AIza -e sk-lf- -e npg_ -- ":!docs/CHECKS.md"` | sem resultado | ✅ 2026-12-24 |
 | G2 | Nenhum id de modelo no código | `git grep -n -e claude-haiku -e claude-sonnet -e claude-opus -e gemini- -- apps packages ':!*.md'` | sem resultado (só no `.env`) | ⏳ |
-| G3 | Orçamento GCP com alertas | Console > Billing > Budgets | US$ 10, alertas em 50/90/100% | ⏳ |
+| G3 | Orçamento GCP com alertas | `gcloud billing budgets list --billing-account=$BILLING_ACCOUNT --billing-project=atlas-dev-qhc7` (ID da conta em `gcloud billing accounts list` ou `~/dev/docs/accounts.md`) | "Atlas (todos os ambientes)", R$ 110, filtro com todos os projetos do Atlas, alertas em 50/90/100% | ✅ 2026-12-24 |
 | G4 | Cloud Run com teto | `gcloud run services describe atlas-api --format="value(spec.template.metadata.annotations)"` | max-instances=2, min=0 | ⏳ |
 | G5 | Docs do fluxo atualizados | `NOW.md` e `HANDOFF.md` com a data da última sessão | data de hoje ou da última sessão | ⏳ |
 
