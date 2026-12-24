@@ -84,7 +84,7 @@ Conta rápida para calibrar: 1.000 perguntas por mês, com 4 mil tokens de entra
 
 | Ferramenta | Para que | Comando ou fonte |
 | --- | --- | --- |
-| Node.js 24 LTS e pnpm (fixado em `.nvmrc` e `engines`) | Monorepo TypeScript | `corepack enable` |
+| Node.js 24 LTS e pnpm (fixado em `.nvmrc` e `engines`) | Monorepo TypeScript | `npm install -g pnpm@12.30.1` (o Corepack do Node 24.4.1 não abre o pnpm 12) |
 | Docker Desktop | Postgres e Langfuse locais | docker.com |
 | Google Cloud CLI | Deploy e segredos | `gcloud init` |
 | GitHub CLI | Repositório e Actions | `gh auth login` |
@@ -193,7 +193,7 @@ Cada marco tem quatro partes: o que construir, a prática do dia a dia de AI eng
 
 Construir:
 - [x] Monorepo com pnpm workspaces e Turborepo, ESLint, Prettier, Vitest.
-- [ ] `infra/docker-compose.yml` com a imagem `pgvector/pgvector` e Drizzle com a primeira migration.
+- [x] `infra/docker-compose.yml` com a imagem `pgvector/pgvector` e Drizzle com a primeira migration.
 - [ ] Hono com `/health` e login com Better Auth + Google OAuth e allowlist de e-mails (ADR 0002).
 - [ ] React com tela de login, servido pelo próprio Hono em produção.
 - [ ] Dockerfile multi-stage e deploy no Cloud Run com `min-instances=0`.

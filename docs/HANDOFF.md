@@ -12,7 +12,7 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 - Projeto GCP `atlas-dev-qhc7` ("Atlas dev") criado. **Sem conta de faturamento vinculada** (visto pelo usuário no console em 2026-12-24; antes constava como ligado). Config `gcloud` `atlas-dev` criada (não ativada por padrão). Orçamento "Atlas (todos os ambientes)" de R$ 110 com alertas em 50/90/100%.
 - Esqueleto do monorepo criado (`apps/api`, `packages/db`), check M0.1 passando. Ver [ADR 0003](adr/0003-monorepo-pnpm-turborepo.md). Na `main` pelo PR #1.
 - CI (`.github/workflows/ci.yml`) e Dependabot mensal criados. A regra da `main` já bloqueia force push e exclusão. Falta exigir PR e o check `quality`, e ligar secret scanning, push protection e Dependabot security updates. Depois, provar o M0.5.
-- `infra/docker-compose.yml` escrito (branch `claude/postgres-local`), executado pelo usuário com sucesso. Primeira migration Drizzle (`0000_enable-pgvector`) criada; falta o usuário rodar `pnpm db:migrate` no computador para fechar o M0.2.
+- `infra/docker-compose.yml` escrito (branch `claude/postgres-local`), executado pelo usuário com sucesso. Primeira migration Drizzle (`0000_enable-pgvector`) criada e aplicada pelo usuário no Postgres local (M0.2 passou).
 
 ## Decisões do Marco 0 (grill de 2026-12-23/24)
 - **Node 24 LTS**, não o 22 do guide (o 22 está em maintenance até abr/2027).
