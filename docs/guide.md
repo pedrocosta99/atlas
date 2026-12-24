@@ -194,7 +194,7 @@ Cada marco tem quatro partes: o que construir, a prática do dia a dia de AI eng
 Construir:
 - [x] Monorepo com pnpm workspaces e Turborepo, ESLint, Prettier, Vitest.
 - [x] `infra/docker-compose.yml` com a imagem `pgvector/pgvector` e Drizzle com a primeira migration.
-- [ ] Hono com `/health` e login com Better Auth + Google OAuth e allowlist de e-mails (ADR 0002).
+- [x] Hono com `/health` e login com Better Auth + Google OAuth e allowlist de e-mails (ADR 0002).
 - [ ] React com tela de login, servido pelo próprio Hono em produção.
 - [ ] Dockerfile multi-stage e deploy no Cloud Run com `min-instances=0`.
 - [ ] GitHub Actions: lint e testes no PR, deploy no merge para `main` (Workload Identity Federation, sem chave JSON).
