@@ -2,25 +2,51 @@ import { describe, expect, it } from 'vitest';
 
 import { loadConfig } from './config.ts';
 
-const DATABASE_URL = 'postgres://atlas:atlas@localhost:5432/atlas';
+const env = {
+  DATABASE_URL: 'postgres://atlas:atlas@localhost:5432/atlas',
+  BETTER_AUTH_URL: 'http://localhost:8080',
+  BETTER_AUTH_SECRET: 'x'.repeat(32),
+  GOOGLE_CLIENT_ID: 'id',
+  GOOGLE_CLIENT_SECRET: 'secret',
+  AUTH_ALLOWED_EMAILS: 'ana@example.com',
+};
 
 describe('loadConfig', () => {
   it('usa a porta 8080 por padrão', () => {
-    expect(loadConfig({ DATABASE_URL })).toEqual({
+    expect(loadConfig(env)).toMatchObject({
       port: 8080,
-      databaseUrl: DATABASE_URL,
+      databaseUrl: env.DATABASE_URL,
     });
   });
 
   it('usa a porta definida pelo Cloud Run', () => {
-    expect(loadConfig({ DATABASE_URL, PORT: '3000' }).port).toBe(3000);
+    expect(loadConfig({ ...env, PORT: '3000' }).port).toBe(3000);
   });
 
   it.each(['abc', '0', '70000', ''])('recusa PORT=%j', (PORT) => {
-    expect(() => loadConfig({ DATABASE_URL, PORT })).toThrow('PORT');
+    expect(() => loadConfig({ ...env, PORT })).toThrow('PORT');
   });
 
-  it('exige DATABASE_URL', () => {
-    expect(() => loadConfig({})).toThrow('DATABASE_URL');
+  it.each(Object.keys(env))('exige %s', (name) => {
+    expect(() => loadConfig({ ...env, [name]: '' })).toThrow(name);
+  });
+
+  it('normaliza a lista de e-mails', () => {
+    const AUTH_ALLOWED_EMAILS = ' Ana@Example.com, bia@example.com ,';
+    expect(
+      loadConfig({ ...env, AUTH_ALLOWED_EMAILS }).auth.allowedEmails,
+    ).toEqual(new Set(['ana@example.com', 'bia@example.com']));
+  });
+
+  it('recusa uma lista só com vírgulas', () => {
+    expect(() => loadConfig({ ...env, AUTH_ALLOWED_EMAILS: ', ,' })).toThrow(
+      'AUTH_ALLOWED_EMAILS',
+    );
+  });
+
+  it('recusa segredo curto sem mostrar o valor', () => {
+    const load = () => loadConfig({ ...env, BETTER_AUTH_SECRET: 'curto' });
+    expect(load).toThrow('32 caracteres');
+    expect(load).not.toThrow('curto');
   });
 });

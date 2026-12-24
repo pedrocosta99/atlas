@@ -13,7 +13,10 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 - Esqueleto do monorepo criado (`apps/api`, `packages/db`), check M0.1 passando. Ver [ADR 0003](adr/0003-monorepo-pnpm-turborepo.md). Na `main` pelo PR #1.
 - CI (`.github/workflows/ci.yml`) e Dependabot mensal criados. A regra da `main` já bloqueia force push e exclusão. O usuário decidiu ficar só com isso (2026-12-24): o CI avisa, mas não bloqueia o merge. Confira se o `quality` está verde antes de cada merge.
 - `infra/docker-compose.yml` escrito (branch `claude/postgres-local`), executado pelo usuário com sucesso. Primeira migration Drizzle (`0000_enable-pgvector`) criada e aplicada pelo usuário no Postgres local (M0.2 passou).
-- API em Hono com `/health` (branch `claude/api-health`). O `/health` não consulta o banco, para não acordar o Neon. O login ainda não existe.
+- API em Hono com `/health` na `main` (PR #3). O `/health` não consulta o banco, para não acordar o Neon.
+- Login com Better Auth + Google: testes automáticos com um Google falso, e o usuário entrou com o Google de verdade no computador. Credenciais do cliente `atlas-local` já estão no `.env` do computador.
+  - A allowlist é conferida ao criar a conta, a cada login e a cada requisição em `/api`. Rotas novas em `/api` já nascem exigindo login.
+  - Os tokens do Google não são guardados. A rota `/login` é provisória, até a tela em React.
 
 ## Decisões do Marco 0 (grill de 2026-12-23/24)
 - **Node 24 LTS**, não o 22 do guide (o 22 está em maintenance até abr/2027).
