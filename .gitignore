@@ -1,0 +1,15 @@
+# deps e build
+node_modules/
+dist/
+.turbo/
+coverage/
+
+# segredos e config local
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# sistema
+.DS_Store
+*.log

@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && echo '=== Fluxo do Atlas: rode /session-start antes de outra tarefa. Contexto atual: ===' && cat docs/NOW.md docs/HANDOFF.md 2>/dev/null"
+          }
+        ]
+      }
+    ]
+  }
+}

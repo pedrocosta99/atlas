@@ -1,0 +1,56 @@
+# TOOLS
+
+Ferramentas, contas, MCPs e skills: o estado de cada um. **Nunca escreva um segredo aqui**, só onde ele está guardado. As contas pessoais ficam em [~/dev/docs/accounts.md](../../docs/accounts.md); aqui fica o que é específico do Atlas.
+
+Estado: ✅ funcionando · ⚠️ instalado ou criado, mas não testado · ❌ falta · 🔍 avaliar se vale
+
+Última revisão: 2026-12-23
+
+## CLIs locais
+
+| Ferramenta | Estado | Versão | Nota |
+| --- | --- | --- | --- |
+| Node.js | ⚠️ | 24.4.1 | O guide pede 22 LTS. Decidir (ver HANDOFF) |
+| pnpm | ✅ | 10.34.7 | |
+| Docker | ⚠️ | 28.3.2 | Conferir se o Docker Desktop está rodando |
+| gcloud | ⚠️ | 594.0.0 | Falta criar a config `atlas-dev` (`gcloud config configurations create atlas-dev`) |
+| gh | ❌ | 2.76.0 | Token inválido: rode `gh auth login` |
+| Claude Code | ✅ | 2.1.354 | |
+| ant (Anthropic CLI) | ❌ | - | Instalar para login no Console pelo navegador |
+
+## Contas e chaves
+
+| Serviço | Estado | Credencial guardada em | Limite / custo | Painel de gasto |
+| --- | --- | --- | --- | --- |
+| GCP projeto `atlas-dev` | ❌ | config `gcloud` `atlas-dev` | Orçamento US$ 10 | Billing > Reports |
+| Gemini API (AI Studio) | ❌ | `.env` local + Secret Manager | Free tier, sem faturamento (só 429) | AI Studio > Usage |
+| Anthropic Console | ❌ | `.env` local + Secret Manager | Limite mensal de US$ 10 | Console > Usage |
+| Neon (`atlas`, branches `dev` e `main`) | ❌ | `.env` local + Secret Manager | Free: 1 GB, 100 CU-h | Neon > Usage |
+| Langfuse Cloud Hobby | ❌ | `.env` local + Secret Manager | 50 mil unidades por mês | Langfuse > Usage |
+| PostHog | ❌ | `.env` local | Free tier | PostHog > Billing |
+| GitHub repo `ai-engineer` | ❌ | gh keyring; deploy via WIF (sem chave) | Actions grátis em repo privado até o limite | Settings > Billing |
+
+## MCPs (servidores que o Claude Code usa durante o desenvolvimento)
+
+| MCP | Estado | Para que | Nota |
+| --- | --- | --- | --- |
+| Neon MCP | 🔍 | Criar branches do banco e rodar SQL pelo Claude | Útil no marco 2 (branches para experimentos) |
+| GitHub MCP | 🔍 | PRs, issues, Actions | O `gh` CLI talvez já baste |
+| Langfuse MCP | 🔍 | Ler traces e prompts na triagem semanal | Útil a partir do marco 2 (rotina da seção 6) |
+| Playwright MCP | 🔍 | Testar a UI no navegador | Alternativa à skill `webapp-testing` |
+| Atlas MCP (o seu) | ❌ | Expor `buscarDocs` | Você constrói isso no marco 5 |
+
+Ao adicionar um MCP, registre aqui o escopo (`claude mcp add --scope project` fica no `.mcp.json` do repositório) e quais permissões ele tem.
+
+## Skills e plugins
+
+Ver [SKILLS.md](SKILLS.md) para quais usar em cada marco.
+
+| Skill / plugin | Estado | Origem |
+| --- | --- | --- |
+| `session-start`, `session-end` | ✅ | Deste repositório (`.claude/skills/`) |
+| Built-in: `claude-api`, `code-review`, `simplify`, `security-review`, `run`, `skill-creator`, `dataviz`, `schedule`, `loop` | ✅ | Claude Code |
+| `grill-with-docs`, `grilling`, `domain-modeling`, `teach` | ⚠️ | `mattpocock/skills` @ `688f28b`, copiadas para `.claude/skills/` (23 dez 2026). Sem o plugin: ele traria um `code-review` que esconde o nativo. `grilling` e `domain-modeling` são ativadas automaticamente |
+| `ci-cd-and-automation` | ⚠️ | `addyosmani/agent-skills` @ `702dac3`, copiada para `.claude/skills/` (23 dez 2026). Ativada automaticamente |
+| `handoff` (mattpocock) | 🔍 | Fica para o marco 8: compete com `/session-end` |
+| `mcp-builder`, `frontend-design`, `webapp-testing` | ❌ | anthropics/skills (instalar perto do marco em que entram) |
