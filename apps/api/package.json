@@ -3,12 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "node --watch --env-file-if-exists=../../.env src/server.ts",
     "lint": "eslint .",
     "typecheck": "tsc",
     "test": "vitest run"
   },
   "dependencies": {
-    "@atlas/db": "workspace:*"
+    "@atlas/db": "workspace:*",
+    "@hono/node-server": "^2.1.13",
+    "hono": "^5.0.5"
   },
   "devDependencies": {
     "@types/node": "catalog:",
