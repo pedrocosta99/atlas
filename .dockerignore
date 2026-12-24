@@ -1,0 +1,21 @@
+# Segredos nunca entram no build.
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Recriados dentro da imagem.
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+
+# Não fazem parte do app.
+.git
+.github
+.claude
+docs
+infra
+Dockerfile
+.dockerignore
+*.md

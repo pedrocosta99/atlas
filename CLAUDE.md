@@ -10,6 +10,7 @@ O usuário está aprendendo a ser AI engineer: seguir o fluxo também faz parte 
   - Trabalhe no que o `NOW.md` aponta. Se o usuário pedir outra coisa, faça, mas avise que está fora do NOW.
   - Respeite o modo do item: 🎓 = o usuário escreve o código, e você explica, questiona e revisa sem entregar a solução pronta. 🔨 = você escreve e explica as decisões não óbvias.
   - Mudança medida → linha em `docs/experiments.md`. Ferramenta, conta ou MCP novo → `docs/TOOLS.md`. Decisão de arquitetura → ADR em `docs/adr/`.
+  - Trabalhe em uma branch só. Sugira um PR apenas quando houver um bom motivo (um bloco completo, um deploy, algo arriscado de revisar junto) e diga qual é.
   - Quando uma skill de `docs/SKILLS.md` servir para a tarefa, sugira antes de fazer do jeito manual.
 - **Fim:** quando o usuário disser que vai parar, ou antes de um `/clear`, rode `/session-end`. Não encerre uma sessão com trabalho feito sem atualizar NOW, HANDOFF e LOG.
 - "Pronto" exige prova: o check correspondente em `docs/CHECKS.md` passando, não "deve funcionar".

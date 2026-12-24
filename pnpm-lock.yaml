@@ -246,6 +246,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
       eslint:
         specifier: 'catalog:'
         version: 10.17.0

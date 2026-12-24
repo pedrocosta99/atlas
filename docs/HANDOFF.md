@@ -15,6 +15,8 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 - `infra/docker-compose.yml` escrito (branch `claude/postgres-local`), executado pelo usuário com sucesso. Primeira migration Drizzle (`0000_enable-pgvector`) criada e aplicada pelo usuário no Postgres local (M0.2 passou).
 - API em Hono com `/health` na `main` (PR #3). O `/health` não consulta o banco, para não acordar o Neon.
 - Tela de login em `apps/web` (branch `claude/web-login`), sem cuidado visual por enquanto. Em dev, o Vite fica na 8080 e repassa `/api` para a API na 8081; em produção, a API serve o build pela variável `WEB_DIR`, com uma CSP que só aceita scripts do próprio Atlas.
+- `Dockerfile` multi-stage na mesma branch: bundle da API com esbuild, imagem final distroless sem shell e sem administrador. Os passos foram testados sem Docker; falta o usuário fazer o `docker build`. O job `image` do CI constrói e testa a imagem em todo PR.
+- Para o deploy: decidir onde rodam as migrations (a imagem não tem o Drizzle Kit) e configurar no Better Auth o cabeçalho de IP do Cloud Run, senão o limite de tentativas de login vale para todos juntos.
 - Conversa pendente, sem pressa: design e lista geral de features do Atlas (pedido do usuário em 2026-12-24).
 - Login com Better Auth + Google: testes automáticos com um Google falso, e o usuário entrou com o Google de verdade no computador. Credenciais do cliente `atlas-local` já estão no `.env` do computador.
   - A allowlist é conferida ao criar a conta, a cada login e a cada requisição em `/api`. Rotas novas em `/api` já nascem exigindo login.

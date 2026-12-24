@@ -28,3 +28,14 @@ updates:
     groups:
       actions:
         patterns: ['*']
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    ignore:
+      # A versão principal do Node muda junto com o .nvmrc, à mão.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
