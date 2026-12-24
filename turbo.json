@@ -2,9 +2,22 @@
   "$schema": "https://turborepo.com/schema.json",
   "globalDependencies": ["eslint.config.js", "tsconfig.base.json", ".nvmrc"],
   "tasks": {
-    "transit": { "dependsOn": ["^transit"] },
-    "lint": { "dependsOn": ["transit"] },
-    "typecheck": { "dependsOn": ["transit"] },
-    "test": { "dependsOn": ["transit"] }
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["PORT", "DATABASE_URL"]
+    },
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
+    "lint": {
+      "dependsOn": ["transit"]
+    },
+    "typecheck": {
+      "dependsOn": ["transit"]
+    },
+    "test": {
+      "dependsOn": ["transit"]
+    }
   }
 }

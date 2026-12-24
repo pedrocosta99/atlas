@@ -13,6 +13,7 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 - Esqueleto do monorepo criado (`apps/api`, `packages/db`), check M0.1 passando. Ver [ADR 0003](adr/0003-monorepo-pnpm-turborepo.md). Na `main` pelo PR #1.
 - CI (`.github/workflows/ci.yml`) e Dependabot mensal criados. A regra da `main` já bloqueia force push e exclusão. O usuário decidiu ficar só com isso (2026-12-24): o CI avisa, mas não bloqueia o merge. Confira se o `quality` está verde antes de cada merge.
 - `infra/docker-compose.yml` escrito (branch `claude/postgres-local`), executado pelo usuário com sucesso. Primeira migration Drizzle (`0000_enable-pgvector`) criada e aplicada pelo usuário no Postgres local (M0.2 passou).
+- API em Hono com `/health` (branch `claude/api-health`). O `/health` não consulta o banco, para não acordar o Neon. O login ainda não existe.
 
 ## Decisões do Marco 0 (grill de 2026-12-23/24)
 - **Node 24 LTS**, não o 22 do guide (o 22 está em maintenance até abr/2027).
