@@ -1,0 +1,26 @@
+:root {
+  color-scheme: light dark;
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 24rem;
+  margin: 20vh auto 0;
+  padding: 0 1.5rem;
+}
+
+p {
+  overflow-wrap: anywhere;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  font: inherit;
+}

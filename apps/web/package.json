@@ -1,0 +1,30 @@
+{
+  "name": "@atlas/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "eslint .",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "catalog:",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "eslint": "catalog:",
+    "jsdom": "^31.3.0",
+    "typescript": "catalog:",
+    "vite": "^8.4.5",
+    "vitest": "catalog:"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.9",
+    "better-auth": "catalog:",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

@@ -6,7 +6,8 @@ Legenda: 🎓 aprender (você faz, Claude explica e revisa) · 🔨 construir (C
 
 **Marco atual:** 0 · Fundação no ar
 
-1. 🔨 `apps/web`: React com a tela de login, servido pela API. Substitui a rota provisória `/login`.
-2. 🎓 Tetos de custo: criar a chave do Gemini num projeto separado sem faturamento (a antiga já foi apagada) e pôr o limite de US$ 10/mês no Anthropic Console, antes de criar a `ANTHROPIC_API_KEY`.
+1. 🎓 Testar a tela de login no computador (branch `claude/web-login`): `pnpm install`, `pnpm dev`, abrir `http://localhost:8080`. Depois, revisar e fazer o merge.
+2. 🔨 Dockerfile multi-stage: bundle da API, build do React e imagem final só com o necessário.
+3. 🎓 Tetos de custo: criar a chave do Gemini num projeto separado sem faturamento (a antiga já foi apagada) e pôr o limite de US$ 10/mês no Anthropic Console, antes de criar a `ANTHROPIC_API_KEY`.
 
-Depois disso: Dockerfile e deploy no Cloud Run com scripts parametrizados (ADR 0001).
+Depois disso: deploy no Cloud Run com scripts parametrizados (ADR 0001).

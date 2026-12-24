@@ -1,3 +1,7 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { schema } from '@atlas/db';
 import { createTestDb } from '@atlas/db/testing';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
@@ -32,7 +36,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+interface AppOptions {
+  emails?: string[];
+  webDir?: string;
+}
+
 function appFor(...emails: string[]) {
+  return appWith({ emails });
+}
+
+function appWith({ emails = [INVITED], webDir }: AppOptions) {
   const allowedEmails = new Set(emails);
   const auth = createAuth(db, {
     baseUrl: BASE_URL,
@@ -41,7 +54,7 @@ function appFor(...emails: string[]) {
     googleClientSecret: 'client-secret',
     allowedEmails,
   });
-  return createApp({ auth, allowedEmails });
+  return createApp({ auth, allowedEmails, webDir });
 }
 type App = ReturnType<typeof appFor>;
 
@@ -82,10 +95,19 @@ const cookiesFrom = (res: Response) =>
     .map((cookie) => cookie.split(';')[0])
     .join('; ');
 
-/** Faz o login inteiro, da rota /login até a volta do Google. */
+/** Faz o login inteiro, do botão da tela até a volta do Google. */
 async function login(app: App, email: string, emailVerified = true) {
-  const start = await app.request('/login');
-  const google = new URL(start.headers.get('location') ?? '');
+  const start = await app.request(`${BASE_URL}/api/auth/sign-in/social`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: BASE_URL },
+    body: JSON.stringify({
+      provider: 'google',
+      callbackURL: '/',
+      errorCallbackURL: '/',
+    }),
+  });
+  const { url } = (await start.json()) as { url: string };
+  const google = new URL(url);
   await stubGoogle({
     email,
     email_verified: emailVerified,
@@ -108,7 +130,7 @@ it('/health responde sem login', async () => {
   expect(await res.json()).toEqual({ status: 'ok' });
 });
 
-it('/login leva ao Google com o endereço de volta registrado', async () => {
+it('o login leva ao Google com o endereço de volta registrado', async () => {
   const { google } = await login(appFor(INVITED), INVITED);
   expect(google.origin).toBe('https://accounts.google.com');
   expect(google.searchParams.get('client_id')).toBe(CLIENT_ID);
@@ -126,7 +148,7 @@ it('sem login, qualquer rota de /api responde 401', async () => {
 it('quem está na lista entra, mesmo com maiúsculas no e-mail', async () => {
   const app = appFor(INVITED);
   const { callback, cookie } = await login(app, 'Convidado@Example.com');
-  expect(callback.headers.get('location')).toBe('/api/me');
+  expect(callback.headers.get('location')).toBe('/');
 
   const res = await me(app, cookie);
   expect(res.status).toBe(200);
@@ -146,7 +168,9 @@ it.each([
 ])('recusa quem está %s e não cria a conta', async (_, email, verified) => {
   const app = appFor(INVITED);
   const { callback, cookie } = await login(app, email, verified);
-  expect(callback.headers.get('location')).toContain('email_not_allowed');
+  expect(callback.headers.get('location')).toContain(
+    '/?error=email_not_allowed',
+  );
   expect((await me(app, cookie)).status).toBe(401);
   expect(await db.select().from(schema.users)).toEqual([]);
 });
@@ -157,5 +181,21 @@ it('quem sai da lista perde o acesso e não entra de novo', async () => {
   const app = appFor('outra@example.com');
   expect((await me(app, cookie)).status).toBe(403);
   const { callback } = await login(app, INVITED);
-  expect(callback.headers.get('location')).toContain('email_not_allowed');
+  expect(callback.headers.get('location')).toContain(
+    '/?error=email_not_allowed',
+  );
+});
+
+it('serve a tela com uma política que bloqueia scripts de fora', async () => {
+  const webDir = await mkdtemp(join(tmpdir(), 'atlas-web-'));
+  try {
+    await writeFile(join(webDir, 'index.html'), '<h1>Atlas</h1>');
+    const res = await appWith({ webDir }).request('/');
+    expect(await res.text()).toBe('<h1>Atlas</h1>');
+    const csp = res.headers.get('content-security-policy');
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).not.toContain('unsafe-inline');
+  } finally {
+    await rm(webDir, { recursive: true });
+  }
 });

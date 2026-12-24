@@ -5,6 +5,8 @@ packages:
 # Versões compartilhadas: os pacotes usam "catalog:" e a versão muda só aqui.
 catalog:
   '@types/node': ^24.19.5
+  # Cliente (web) e servidor (api) precisam da mesma versão.
+  better-auth: ^1.7.32
   eslint: ^10.17.0
   # O typescript-eslint 8 ainda não aceita TypeScript >= 6.1.
   typescript: ~6.0.3

@@ -195,7 +195,7 @@ Construir:
 - [x] Monorepo com pnpm workspaces e Turborepo, ESLint, Prettier, Vitest.
 - [x] `infra/docker-compose.yml` com a imagem `pgvector/pgvector` e Drizzle com a primeira migration.
 - [x] Hono com `/health` e login com Better Auth + Google OAuth e allowlist de e-mails (ADR 0002).
-- [ ] React com tela de login, servido pelo próprio Hono em produção.
+- [x] React com tela de login, servido pelo próprio Hono em produção.
 - [ ] Dockerfile multi-stage e deploy no Cloud Run com `min-instances=0`.
 - [ ] GitHub Actions: lint e testes no PR, deploy no merge para `main` (Workload Identity Federation, sem chave JSON).
 - [ ] Orçamento e alertas da seção 2.
