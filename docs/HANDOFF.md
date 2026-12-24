@@ -19,12 +19,13 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 - **Região:** `us-central1` no GCP (a mais barata, com free tier do Cloud Storage); Neon em `aws-us-east-2`. Latência não importa.
 - **Auth:** Better Auth + Google OAuth + allowlist em `AUTH_ALLOWED_EMAILS` (Secret Manager). Consentimento *External*, *In production*, escopos básicos. Allowlist vira tabela no Marco 3. Ver [ADR 0002](adr/0002-auth-google-oauth-allowlist.md).
 - **Orçamento:** US$ 20/mês filtrado pelos projetos do Atlas. Como a conta de faturamento é em BRL, ficou R$ 110. Ao criar o prod, adicione-o ao filtro.
+- **Chave do Gemini:** em um projeto separado, sem faturamento, só para o free tier. Assim o pior caso é um 429, não uma cobrança. Só documentos públicos ou fictícios. Falta confirmar que a chave em uso é desse projeto, e não do `atlas-dev-qhc7`.
 
 ## Pela metade
 - Nada.
 
 ## Decisões pendentes
-- **Onde criar a chave do Gemini.** O guide diz "no mesmo projeto" e também "sem faturamento", mas o `atlas-dev-qhc7` já tem faturamento (o Cloud Run exige). Opções: um projeto separado sem faturamento só para a chave do free tier, ou aceitar o tier pago no `atlas-dev-qhc7`.
+- Nenhuma.
 
 ## Dúvidas abertas
 - Nenhuma.

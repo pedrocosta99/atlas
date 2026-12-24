@@ -23,7 +23,7 @@ Estado: ✅ funcionando · ⚠️ instalado ou criado, mas não testado · ❌ f
 | Serviço | Estado | Credencial guardada em | Limite / custo | Painel de gasto |
 | --- | --- | --- | --- | --- |
 | GCP projeto `atlas-dev-qhc7` | ⚠️ | config `gcloud` `atlas-dev` | Orçamento "Atlas (todos os ambientes)" R$ 110 (~US$ 20), alertas 50/90/100% | Billing > Reports |
-| Gemini API (AI Studio) | ❌ | `.env` local + Secret Manager | Free tier, sem faturamento (só 429) | AI Studio > Usage |
+| Gemini API (AI Studio) | ❌ | `.env` local + Secret Manager | Free tier, em projeto separado sem faturamento (só 429) | AI Studio > Usage |
 | Anthropic Console | ❌ | `.env` local + Secret Manager | Limite mensal de US$ 10 | Console > Usage |
 | Neon (`atlas`, branches `dev` e `main`) | ❌ | `.env` local + Secret Manager | Free: 1 GB, 100 CU-h | Neon > Usage |
 | Langfuse Cloud Hobby | ❌ | `.env` local + Secret Manager | 50 mil unidades por mês | Langfuse > Usage |

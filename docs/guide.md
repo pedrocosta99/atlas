@@ -72,7 +72,7 @@ Conta rápida para calibrar: 1.000 perguntas por mês, com 4 mil tokens de entra
 - [x] Google Cloud: Billing > Budgets & alerts, orçamento "Atlas (todos os ambientes)" de R$ 110 (~US$ 20; a conta de faturamento é em BRL) filtrado pelos projetos do Atlas, com alertas em 50%, 90% e 100%.
 - [ ] Cloud Run: `--max-instances=2` e `--min-instances=0` em todo serviço.
 - [ ] Anthropic Console: limite de gasto mensal baixo na organização ou workspace (por exemplo, US$ 10).
-- [ ] Gemini: comece sem faturamento ativado no projeto do AI Studio; assim o máximo que acontece é um 429.
+- [ ] Gemini: crie a chave em um projeto separado, sem faturamento (o `atlas-dev-qhc7` tem faturamento por causa do Cloud Run); assim o máximo que acontece é um 429.
 - [ ] Na API: rate limit por usuário e teto de tokens por dia gravado no Postgres.
 - [ ] Artifact Registry: política de limpeza que mantém só as 5 imagens mais recentes.
 
@@ -96,7 +96,7 @@ Conta rápida para calibrar: 1.000 perguntas por mês, com 4 mil tokens de entra
 | Serviço | Onde | Variável no `.env` |
 | --- | --- | --- |
 | Google Cloud | Projeto `atlas-dev-qhc7` (config `gcloud` `atlas-dev`; ver ADR 0001), ativar Cloud Run, Artifact Registry, Cloud Build, Secret Manager, Cloud Storage, Cloud Scheduler | `GCP_PROJECT_ID`, `GCP_REGION=us-central1` |
-| Gemini API | AI Studio > Get API key, no mesmo projeto | `GOOGLE_GENERATIVE_AI_API_KEY` |
+| Gemini API | AI Studio > Get API key, em um projeto separado sem faturamento (não no `atlas-dev-qhc7`) | `GOOGLE_GENERATIVE_AI_API_KEY` |
 | Anthropic | Console da Claude Platform (é separado da assinatura do claude.ai). No terminal, `ant auth login` faz login pelo navegador; para o deploy, crie uma API key | `ANTHROPIC_API_KEY` |
 | Neon | Projeto `atlas-dev`, região `aws-us-east-2`, branch `main` (o dev do dia a dia é o Postgres local) | `DATABASE_URL` |
 | Langfuse Cloud | Projeto `atlas`, Settings > API keys | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASEURL` |
