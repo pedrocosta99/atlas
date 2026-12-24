@@ -72,7 +72,7 @@ Conta rápida para calibrar: 1.000 perguntas por mês, com 4 mil tokens de entra
 - [x] Google Cloud: Billing > Budgets & alerts, orçamento "Atlas (todos os ambientes)" de R$ 110 (~US$ 20; a conta de faturamento é em BRL) filtrado pelos projetos do Atlas, com alertas em 50%, 90% e 100%.
 - [ ] Cloud Run: `--max-instances=2` e `--min-instances=0` em todo serviço.
 - [ ] Anthropic Console: limite de gasto mensal baixo na organização ou workspace (por exemplo, US$ 10).
-- [ ] Gemini: crie a chave em um projeto separado, sem faturamento (o `atlas-dev-qhc7` tem faturamento por causa do Cloud Run); assim o máximo que acontece é um 429.
+- [ ] Gemini: crie a chave em um projeto separado, sem faturamento (o `atlas-dev-qhc7` vai precisar de faturamento para o Cloud Run); assim o máximo que acontece é um 429.
 - [ ] Na API: rate limit por usuário e teto de tokens por dia gravado no Postgres.
 - [ ] Artifact Registry: política de limpeza que mantém só as 5 imagens mais recentes.
 

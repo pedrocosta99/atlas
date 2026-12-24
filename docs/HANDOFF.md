@@ -9,7 +9,7 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 ## Onde parei
 - Rodei `/grill-with-docs` sobre o Marco 0 e todas as decisões abaixo foram fechadas.
 - Pasta renomeada de `~/dev/ai-engineer` para `~/dev/atlas`. Repositório `atlas` criado no GitHub e enviado.
-- Projeto GCP `atlas-dev-qhc7` ("Atlas dev") criado, com faturamento ligado. Config `gcloud` `atlas-dev` criada (não ativada por padrão). Orçamento "Atlas (todos os ambientes)" de R$ 110 com alertas em 50/90/100%.
+- Projeto GCP `atlas-dev-qhc7` ("Atlas dev") criado. **Sem conta de faturamento vinculada** (visto pelo usuário no console em 2026-12-24; antes constava como ligado). Config `gcloud` `atlas-dev` criada (não ativada por padrão). Orçamento "Atlas (todos os ambientes)" de R$ 110 com alertas em 50/90/100%.
 - Ainda não há código.
 
 ## Decisões do Marco 0 (grill de 2026-12-23/24)
@@ -19,7 +19,8 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 - **Região:** `us-central1` no GCP (a mais barata, com free tier do Cloud Storage); Neon em `aws-us-east-2`. Latência não importa.
 - **Auth:** Better Auth + Google OAuth + allowlist em `AUTH_ALLOWED_EMAILS` (Secret Manager). Consentimento *External*, *In production*, escopos básicos. Allowlist vira tabela no Marco 3. Ver [ADR 0002](adr/0002-auth-google-oauth-allowlist.md).
 - **Orçamento:** US$ 20/mês filtrado pelos projetos do Atlas. Como a conta de faturamento é em BRL, ficou R$ 110. Ao criar o prod, adicione-o ao filtro.
-- **Chave do Gemini:** em um projeto separado, sem faturamento, só para o free tier. Assim o pior caso é um 429, não uma cobrança. Só documentos públicos ou fictícios. Falta confirmar que a chave em uso é desse projeto, e não do `atlas-dev-qhc7`.
+- **Chave do Gemini:** em um projeto separado, sem faturamento, só para o free tier. Assim o pior caso é um 429, não uma cobrança. Só documentos públicos ou fictícios. A chave atual está no `atlas-dev-qhc7`, hoje no free tier. Falta criar a nova no projeto separado e apagar a antiga, antes de vincular o faturamento.
+- **Limite da Anthropic:** US$ 10/mês. Falta aplicar no Console.
 
 ## Pela metade
 - Nada.
@@ -32,5 +33,6 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 
 ## Quebrado / atenção
 - O `ant` CLI não está instalado.
+- O `atlas-dev-qhc7` precisa de uma conta de faturamento antes do deploy no Cloud Run. Ao vincular, confira se o orçamento (G3) ainda inclui o projeto.
 - Os alertas do orçamento não cortam o gasto: os tetos reais são `max-instances=2` no Cloud Run e os limites de gasto do Gemini e da Anthropic.
 - Para as skills do projeto aparecerem como comandos, abra o Claude Code em `~/dev/atlas`.
