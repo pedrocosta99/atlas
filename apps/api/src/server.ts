@@ -10,6 +10,7 @@ const db = createDb(config.databaseUrl);
 const app = createApp({
   auth: createAuth(db, config.auth),
   allowedEmails: config.auth.allowedEmails,
+  webDir: config.webDir,
 });
 
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {

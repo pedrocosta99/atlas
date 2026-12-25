@@ -34,3 +34,25 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm audit --audit-level=high
+
+  image:
+    name: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --tag atlas .
+      - name: A imagem sobe e serve a API e a tela
+        run: |
+          docker run --detach --name atlas --publish 127.0.0.1:8080:8080 \
+            --env DATABASE_URL=postgres://ci:ci@localhost:5432/ci \
+            --env BETTER_AUTH_URL=http://localhost:8080 \
+            --env BETTER_AUTH_SECRET=valor-de-teste-do-ci-com-32-caracteres \
+            --env GOOGLE_CLIENT_ID=ci --env GOOGLE_CLIENT_SECRET=ci \
+            --env AUTH_ALLOWED_EMAILS=ci@example.com atlas
+          curl --fail --silent --retry 10 --retry-delay 1 --retry-all-errors http://localhost:8080/health
+          curl --fail --silent http://localhost:8080/ | grep --quiet '<div id="root">'
+      - if: failure()
+        run: docker logs atlas

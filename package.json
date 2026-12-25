@@ -8,12 +8,13 @@
   },
   "scripts": {
     "dev": "turbo run dev",
+    "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "pnpm format:check && turbo run lint typecheck test",
+    "check": "pnpm format:check && turbo run lint typecheck test build",
     "db:generate": "pnpm --filter @atlas/db db:generate",
     "db:migrate": "pnpm --filter @atlas/db db:migrate"
   },
@@ -21,6 +22,7 @@
     "@eslint/js": "^10.0.1",
     "eslint": "catalog:",
     "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "prettier": "^3.10.3",
     "turbo": "^2.11.17",
     "typescript": "catalog:",

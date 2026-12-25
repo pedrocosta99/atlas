@@ -6,7 +6,7 @@ Legenda: 🎓 aprender (você faz, Claude explica e revisa) · 🔨 construir (C
 
 **Marco atual:** 0 · Fundação no ar
 
-1. 🔨 `apps/web`: React com a tela de login, servido pela API. Substitui a rota provisória `/login`.
+1. 🔨 Deploy no Cloud Run com scripts parametrizados (ADR 0001): vincular o faturamento, criar o banco no Neon, segredos no Secret Manager e deploy pelo GitHub com WIF. 🧰 `security-review`
 2. 🎓 Tetos de custo: criar a chave do Gemini num projeto separado sem faturamento (a antiga já foi apagada) e pôr o limite de US$ 10/mês no Anthropic Console, antes de criar a `ANTHROPIC_API_KEY`.
 
-Depois disso: Dockerfile e deploy no Cloud Run com scripts parametrizados (ADR 0001).
+Depois disso: design e lista de features, antes da tela de chat do Marco 1.

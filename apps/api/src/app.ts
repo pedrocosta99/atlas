@@ -1,34 +1,38 @@
+import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
+import { secureHeaders } from 'hono/secure-headers';
 
 import { type Auth, isAllowed } from './auth.ts';
 
 interface Deps {
   auth: Auth;
   allowedEmails: ReadonlySet<string>;
+  /** Pasta com o build do React. Em dev fica vazia, porque o Vite serve a tela. */
+  webDir?: string | undefined;
 }
 
 type User = Auth['$Infer']['Session']['user'];
 
 /** Monta as rotas sem abrir porta, para os testes chamarem o app direto. */
-export function createApp({ auth, allowedEmails }: Deps) {
+export function createApp({ auth, allowedEmails, webDir }: Deps) {
   const app = new Hono<{ Variables: { user: User } }>();
+
+  // O navegador só roda scripts do próprio Atlas, o que limita um XSS.
+  app.use(
+    secureHeaders({
+      contentSecurityPolicy: {
+        defaultSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:'],
+        objectSrc: ["'none'"],
+        baseUri: ["'none'"],
+        formAction: ["'self'"],
+        frameAncestors: ["'none'"],
+      },
+    }),
+  );
 
   // Não consulta o banco: cada checagem acordaria o Neon, que desliga quando parado.
   app.get('/health', (c) => c.json({ status: 'ok' }));
-
-  // Provisório: o botão da tela de login em React substitui esta rota.
-  app.get('/login', async (c) => {
-    const { headers, response } = await auth.api.signInSocial({
-      body: { provider: 'google', callbackURL: '/api/me' },
-      headers: c.req.raw.headers,
-      returnHeaders: true,
-    });
-    if (!response.url) throw new Error('O Better Auth não devolveu a URL');
-    for (const cookie of headers.getSetCookie()) {
-      c.header('Set-Cookie', cookie, { append: true });
-    }
-    return c.redirect(response.url);
-  });
 
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
 
@@ -48,6 +52,8 @@ export function createApp({ auth, allowedEmails }: Deps) {
     const { name, email, image } = c.get('user');
     return c.json({ name, email, image });
   });
+
+  if (webDir) app.use(serveStatic({ root: webDir }));
 
   return app;
 }

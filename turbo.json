@@ -6,7 +6,6 @@
       "cache": false,
       "persistent": true,
       "passThroughEnv": [
-        "PORT",
         "DATABASE_URL",
         "BETTER_AUTH_*",
         "GOOGLE_CLIENT_*",
@@ -24,6 +23,10 @@
     },
     "test": {
       "dependsOn": ["transit"]
+    },
+    "build": {
+      "dependsOn": ["transit"],
+      "outputs": ["dist/**"]
     }
   }
 }

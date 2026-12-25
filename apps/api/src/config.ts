@@ -12,6 +12,8 @@ export interface AuthConfig {
 export interface Config {
   port: number;
   databaseUrl: string;
+  /** Pasta com o build do React (`WEB_DIR`). Só em produção. */
+  webDir: string | undefined;
   auth: AuthConfig;
 }
 
@@ -22,7 +24,12 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error('PORT precisa ser um inteiro entre 1 e 65535');
   }
-  return { port, databaseUrl: readDatabaseUrl(env), auth: loadAuthConfig(env) };
+  return {
+    port,
+    databaseUrl: readDatabaseUrl(env),
+    webDir: env.WEB_DIR || undefined,
+    auth: loadAuthConfig(env),
+  };
 }
 
 function loadAuthConfig(env: NodeJS.ProcessEnv): AuthConfig {
