@@ -50,4 +50,4 @@ Each step goes online when it works.
 
 ## Not in this milestone
 
-AI, notes, links, sharing, scanned books, offline reading and images inside books.
+AI, notes, links, sharing with only some people, scanned books, offline reading and images inside books.

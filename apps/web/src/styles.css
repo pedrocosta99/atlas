@@ -270,7 +270,7 @@ select {
   padding: 1.5rem 0 2rem;
 }
 
-.details label {
+.details label:not(.check) {
   display: grid;
   gap: 0.25rem;
 }

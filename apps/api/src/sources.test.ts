@@ -246,12 +246,31 @@ it.each([
   { title: 1 },
   { language: '??' },
   { ownerId: 'bia' },
-  { visibility: 'shared' },
+  { visibility: 'public' },
   {},
   null,
 ])('recusa a mudança %j', async (body) => {
   const id = await uploaded();
   expect((await send('ana', 'PATCH', `/${id}`, body)).status).toBe(400);
+});
+
+it('compartilha um livro e volta a deixá-lo privado', async () => {
+  const id = await uploaded();
+  const change = async (who: string, visibility: string) =>
+    (await send(who, 'PATCH', `/${id}`, { visibility })).status;
+
+  expect(await change('bia', 'shared')).toBe(404);
+  expect(await library('bia')).toEqual([]);
+
+  expect(await change('ana', 'shared')).toBe(200);
+  expect(await library('bia')).toMatchObject([
+    { title: 'Freud', visibility: 'shared', mine: false },
+  ]);
+  expect(await change('bia', 'private')).toBe(404);
+
+  expect(await change('ana', 'private')).toBe(200);
+  expect(await library('bia')).toEqual([]);
+  expect((await as('bia').request(`/${id}`)).status).toBe(404);
 });
 
 it('apaga o livro, o texto e o arquivo', async () => {

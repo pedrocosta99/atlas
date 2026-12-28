@@ -286,9 +286,10 @@ interface Changes {
   title?: string;
   author?: string | null;
   language?: string | null;
+  visibility?: 'private' | 'shared';
 }
 
-/** Aceita só os três campos conhecidos. Devolve `undefined` se algum valor não servir. */
+/** Aceita só os campos conhecidos. Devolve `undefined` se algum valor não servir. */
 function readChanges(body: unknown): Changes | undefined {
   if (typeof body !== 'object' || body === null) return undefined;
   const changes: Changes = {};
@@ -299,7 +300,10 @@ function readChanges(body: unknown): Changes | undefined {
     const text = value.trim();
     if (name === 'title' && text) changes.title = text;
     else if (name === 'author') changes.author = text || null;
-    else if (name === 'language') {
+    else if (name === 'visibility') {
+      if (text !== 'private' && text !== 'shared') return undefined;
+      changes.visibility = text;
+    } else if (name === 'language') {
       changes.language = canonicalLanguage(text);
       if (text && !changes.language) return undefined;
     } else return undefined;
