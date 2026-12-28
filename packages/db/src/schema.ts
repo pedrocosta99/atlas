@@ -1,10 +1,18 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
+  foreignKey,
   index,
+  integer,
+  pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
+  uuid,
 } from 'drizzle-orm/pg-core';
 
 // Tabelas do login. O Better Auth exige estes campos; ele gera os ids como texto.
@@ -75,4 +83,172 @@ export const verifications = pgTable(
     updatedAt,
   },
   (t) => [index().on(t.identifier)],
+);
+
+// Biblioteca e leitura. Os nomes seguem o GLOSSARY.md; o desenho está em docs/milestone-1.md.
+
+export const sourceFormat = pgEnum('source_format', ['epub', 'text', 'pdf']);
+export const sourceStatus = pgEnum('source_status', [
+  'processing',
+  'ready',
+  'failed',
+]);
+export const visibility = pgEnum('visibility', ['private', 'shared']);
+export const blockKind = pgEnum('block_kind', [
+  'paragraph',
+  'heading',
+  'quote',
+  'footnote',
+]);
+
+const id = () => uuid('id').primaryKey().defaultRandom();
+
+/** Um texto da biblioteca. Quem pode ver está em `access.ts`. */
+export const sources = pgTable(
+  'sources',
+  {
+    id: id(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    author: text('author'),
+    /** Código da língua original, como "de" ou "pt-BR". */
+    language: text('language'),
+    format: sourceFormat('format').notNull(),
+    /** Endereço do arquivo original no Cloud Storage, que nunca é alterado. */
+    fileKey: text('file_key').notNull().unique(),
+    status: sourceStatus('status').notNull().default('processing'),
+    visibility: visibility('visibility').notNull().default('private'),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [index().on(t.ownerId)],
+);
+
+const sourceId = () =>
+  uuid('source_id')
+    .notNull()
+    .references(() => sources.id, { onDelete: 'cascade' });
+
+/** Capítulos e subcapítulos, na ordem do livro. */
+export const sections = pgTable(
+  'sections',
+  {
+    id: id(),
+    sourceId: sourceId(),
+    position: integer('position').notNull(),
+    /** 1 para capítulo, 2 para subcapítulo, e assim por diante. */
+    level: integer('level').notNull().default(1),
+    title: text('title'),
+  },
+  (t) => [
+    unique().on(t.sourceId, t.position),
+    // Alvo das chaves compostas abaixo.
+    unique().on(t.sourceId, t.id),
+  ],
+);
+
+/**
+ * Parágrafos do texto, a base do endereço de um trecho.
+ * Não mudam depois da extração: destaques, notas e ligações apontam para eles.
+ */
+export const blocks = pgTable(
+  'blocks',
+  {
+    id: id(),
+    sourceId: sourceId(),
+    sectionId: uuid('section_id').notNull(),
+    /** Ordem no livro inteiro, não só na seção. */
+    position: integer('position').notNull(),
+    kind: blockKind('kind').notNull().default('paragraph'),
+    text: text('text').notNull(),
+    /** Página impressa onde o bloco começa. É texto porque existem páginas como "xii". */
+    page: text('page'),
+  },
+  (t) => [
+    unique().on(t.sourceId, t.position),
+    unique().on(t.sourceId, t.id),
+    index().on(t.sectionId),
+    foreignKey({
+      name: 'blocks_section_fk',
+      columns: [t.sourceId, t.sectionId],
+      foreignColumns: [sections.sourceId, sections.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+/** Um trecho marcado: do caractere `startOffset` ao `endOffset`, sem incluir o último. */
+export const highlights = pgTable(
+  'highlights',
+  {
+    id: id(),
+    userId: userId(),
+    sourceId: sourceId(),
+    startBlockId: uuid('start_block_id').notNull(),
+    startOffset: integer('start_offset').notNull(),
+    endBlockId: uuid('end_block_id').notNull(),
+    endOffset: integer('end_offset').notNull(),
+    /** Cópia das palavras: revela um endereço que deixou de bater com o texto. */
+    quote: text('quote').notNull(),
+    createdAt,
+  },
+  (t) => [
+    index().on(t.userId, t.sourceId),
+    // As chaves compostas impedem um trecho com blocos de outro livro.
+    foreignKey({
+      name: 'highlights_start_block_fk',
+      columns: [t.sourceId, t.startBlockId],
+      foreignColumns: [blocks.sourceId, blocks.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'highlights_end_block_fk',
+      columns: [t.sourceId, t.endBlockId],
+      foreignColumns: [blocks.sourceId, blocks.id],
+    }).onDelete('cascade'),
+    check(
+      'highlights_range',
+      sql`${t.startOffset} >= 0 and ${t.endOffset} > 0 and (${t.startBlockId} <> ${t.endBlockId} or ${t.startOffset} < ${t.endOffset})`,
+    ),
+    check('highlights_quote', sql`${t.quote} <> ''`),
+  ],
+);
+
+/** Seções que a pessoa marcou como lidas. */
+export const sectionReads = pgTable(
+  'section_reads',
+  {
+    userId: userId(),
+    sourceId: sourceId(),
+    sectionId: uuid('section_id').notNull(),
+    readAt: instant('read_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.sectionId] }),
+    index().on(t.userId, t.sourceId),
+    foreignKey({
+      name: 'section_reads_section_fk',
+      columns: [t.sourceId, t.sectionId],
+      foreignColumns: [sections.sourceId, sections.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+/** Onde a pessoa parou: o bloco no topo da tela, que não depende do tamanho dela. */
+export const readingPositions = pgTable(
+  'reading_positions',
+  {
+    userId: userId(),
+    sourceId: sourceId(),
+    blockId: uuid('block_id').notNull(),
+    updatedAt,
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.sourceId] }),
+    foreignKey({
+      name: 'reading_positions_block_fk',
+      columns: [t.sourceId, t.blockId],
+      foreignColumns: [blocks.sourceId, blocks.id],
+    }).onDelete('cascade'),
+  ],
 );

@@ -32,7 +32,7 @@ Estado: ✅ passou · ❌ falhou · ⏳ ainda não se aplica
 | # | Check | Como verificar | Esperado | Última vez |
 | --- | --- | --- | --- | --- |
 | M1.1 | Leitura guarda o lugar | manual: ler, destacar, fechar e reabrir | mesmo ponto, destaques no lugar | ⏳ |
-| M1.2 | Tudo nasce privado | teste automático com dois usuários | um não vê os itens do outro | ⏳ |
+| M1.2 | Tudo nasce privado | `pnpm --filter @atlas/db test` (dois usuários) | um não vê os itens do outro | ✅ 2026-12-28 no banco; falta nas rotas |
 | M1.3 | Trecho tem endereço estável | teste automático: reabrir um trecho salvo de EPUB, texto e PDF | o mesmo texto | ⏳ |
 
 <!-- Adicione as seções dos marcos 2 a 8 ao começar cada um, a partir do "Pronto quando" do guide. -->

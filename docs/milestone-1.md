@@ -1,6 +1,6 @@
 # Milestone 1: read texts in Atlas
 
-Draft of 2026-12-28, waiting for the user's approval. No AI yet: this builds what the AI will read.
+Approved by the user on 2026-12-28. No AI yet: this builds what the AI will read.
 
 **Done when:** you read a whole book in Atlas, close it, and come back to the same place with your highlights intact.
 
@@ -25,16 +25,20 @@ Files are untrusted: size limits, no scripts, and no HTML from the book reaches 
 | --- | --- |
 | `sources` | owner, title, author, language, format, original file, status, private or shared |
 | `sections` | chapters in order, with their level |
-| `blocks` | paragraphs in order, with type and text |
+| `blocks` | paragraphs in order, with type, text and printed page if known |
 | `highlights` | person and passage |
 | `section_reads` | person, section and when it was marked as read |
 | `reading_positions` | person, source and the block where they stopped |
 
 **The address of a passage:** first block and character, last block and character, plus a copy of the selected words. The copy lets Atlas detect an address that no longer matches. Blocks do not change after extraction: a better extraction creates a new version and moves the highlights by looking for those words.
 
+**Where you stopped:** the paragraph at the top of the screen, saved while reading, because it does not depend on screen or letter size. Progress is shown as chapter and percentage.
+
+**Printed pages:** each block keeps the printed page where it starts, when the file includes it, for citing. Without it, Atlas shows chapter and paragraph, and never invents a page.
+
 ## Order of work
 
-1. Tables, privacy rules and tests with two users.
+1. ✅ Tables, privacy rules and tests with two users.
 2. Plain text and EPUB: extraction, storage and upload.
 3. Library and reader, with the interface in English.
 4. Highlights, sections read and return to the same place.

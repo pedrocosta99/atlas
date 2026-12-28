@@ -3,7 +3,7 @@
 Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o histórico fica em `LOG.md`.
 
 **Última sessão:** 2026-12-28
-**Marco:** 0 · Fundação no ar (em andamento)
+**Marco:** 1 · Ler textos no Atlas (em andamento; do Marco 0 faltam os tetos de custo)
 **Branch:** `main` em `github.com/pedrocosta99/atlas` (público)
 
 ## Onde parei
@@ -16,9 +16,9 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 - API em Hono com `/health` na `main` (PR #3). O `/health` não consulta o banco, para não acordar o Neon.
 - Tela de login em `apps/web` (branch `claude/web-login`), sem cuidado visual por enquanto. Em dev, o Vite fica na 8080 e repassa `/api` para a API na 8081; em produção, a API serve o build pela variável `WEB_DIR`, com uma CSP que só aceita scripts do próprio Atlas.
 - `Dockerfile` multi-stage na mesma branch: bundle da API com esbuild, imagem final distroless sem shell e sem administrador. O usuário construiu e rodou a imagem no computador. O job `image` do CI constrói e testa a imagem em todo PR.
-- **Atlas no ar desde 2026-12-28:** https://atlas-api-10563433943.us-central1.run.app (PR #6). O setup rodou no computador do usuário; o job `deploy` publicou, aplicou as migrations no Neon e o `/health` respondeu. Falta o usuário confirmar o login online. Passos e rollback em [infra/cloudrun/README.md](../infra/cloudrun/README.md).
+- **Atlas no ar desde 2026-12-28:** https://atlas-api-10563433943.us-central1.run.app (PR #6). O setup rodou no computador do usuário; o job `deploy` publicou, aplicou as migrations no Neon e o `/health` respondeu. O usuário confirmou o login online. Passos e rollback em [infra/cloudrun/README.md](../infra/cloudrun/README.md).
 - O limite de tentativas de login usa o endereço escrito pelo Cloud Run (`app.ts`), e a API não cai mais quando o Neon fecha conexões paradas.
-- Produto definido em 2026-12-28: ver [product.md](product.md), [GLOSSARY.md](../GLOSSARY.md) e [ADR 0004](adr/0004-ligacoes-antes-do-chat.md). Os marcos do guide foram reordenados. Em 2026-12-28 entraram o Book Map (Marco 2) e o Explain It Back (Marco 4); o arquivo original e o texto completo são sempre guardados. O desenho do Marco 1 está em [milestone-1.md](milestone-1.md), aguardando a aprovação do usuário.
+- Produto definido em 2026-12-28: ver [product.md](product.md), [GLOSSARY.md](../GLOSSARY.md) e [ADR 0004](adr/0004-ligacoes-antes-do-chat.md). Os marcos do guide foram reordenados. Em 2026-12-28 entraram o Book Map (Marco 2) e o Explain It Back (Marco 4); o arquivo original e o texto completo são sempre guardados. O desenho do Marco 1 está em [milestone-1.md](milestone-1.md), aprovado. **Passo 1 pronto** na branch `claude/product-vision`, ainda sem deploy: tabelas da biblioteca (migration `0002_library`) e regras de privacidade em `packages/db/src/access.ts` (CASL vira filtro do `where`). Toda rota nova usa `accessFor(db, userId)`. Ao criar um destaque ou posição, a rota ainda precisa conferir se a pessoa pode ler o livro.
 - Neon criado (2026-12-25): Postgres 18, Ohio, pgvector 0.8.7 disponível, migrations aplicadas pelo deploy. O Neon Auth foi desligado; as tabelas vazias dele ficaram no schema `neon_auth`. O usuário considera o e-mail da conta resolvido (2026-12-28).
 - Login com Better Auth + Google: testes automáticos com um Google falso, e o usuário entrou com o Google de verdade no computador. Credenciais do cliente `atlas-local` já estão no `.env` do computador.
   - A allowlist é conferida ao criar a conta, a cada login e a cada requisição em `/api`. Rotas novas em `/api` já nascem exigindo login.
