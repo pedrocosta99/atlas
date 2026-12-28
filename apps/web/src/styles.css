@@ -8,6 +8,7 @@
   --blue: light-dark(#1f4478, #9cbbe9);
   --on-blue: light-dark(#ffffff, #101a29);
   --red: light-dark(#a3271f, #f0958c);
+  --mark: light-dark(#fbe38e, #5a4a12);
   --bar: 3.25rem;
   font:
     1rem/1.5 'Literata Variable',
@@ -253,8 +254,13 @@ select {
 }
 
 .entry .author,
-.entry .language {
+.entry .facts {
   color: var(--muted);
+}
+
+.entry .facts {
+  display: grid;
+  gap: 0.125rem;
 }
 
 .details {
@@ -280,6 +286,7 @@ select {
 /* ---- Leitura ---- */
 
 .reader {
+  position: relative;
   display: grid;
   grid-template: var(--bar) auto / 17rem minmax(0, 1fr) 18rem;
   grid-template-areas: 'bar bar bar' 'contents text study';
@@ -383,12 +390,13 @@ select {
   line-height: 1.65;
 }
 
-.reader section {
+.reader main section,
+.block {
   scroll-margin-top: calc(var(--bar) + 1.5rem);
   outline: none;
 }
 
-.reader section + section {
+.reader main section + section {
   margin-top: 3.5rem;
 }
 
@@ -482,10 +490,96 @@ select {
   padding: 1.25rem;
 }
 
-.now {
+.study h2 {
   font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.35;
+}
+
+.now,
+.highlights,
+.highlights ul {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.highlights {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.highlights li {
+  display: grid;
+  justify-items: start;
+}
+
+.highlights .quote {
+  justify-content: start;
+  width: 100%;
+  padding: 0.25rem 0 0.25rem 0.75rem;
+  border: 0;
+  border-left: 3px solid var(--mark);
+  border-radius: 0;
+  text-align: start;
+}
+
+/* Um destaque longo mostra só o começo; o texto inteiro está a um clique. */
+.highlights .quote span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow-wrap: anywhere;
+}
+
+.highlights .quiet {
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  font-size: 0.9375rem;
+}
+
+mark {
+  background: var(--mark);
+  color: inherit;
+  cursor: pointer;
+}
+
+.highlighter {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--y) + 0.5rem);
+  left: clamp(6rem, var(--x), 100% - 6rem);
+  display: grid;
+  gap: 0.5rem;
+  transform: translateX(-50%);
+}
+
+.highlighter p {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+}
+
+/* No celular, o menu do próprio aparelho aparece junto da seleção. */
+@media (pointer: coarse) {
+  .highlighter {
+    position: fixed;
+    top: auto;
+    bottom: 1.5rem;
+    left: 50%;
+  }
+}
+
+.progress {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.done {
+  margin-left: auto;
+  padding-left: 0.5rem;
+  color: var(--blue);
 }
 
 .hint {
@@ -586,7 +680,9 @@ select {
     grid-template-columns: 1fr auto;
   }
 
-  .entry .language {
+  .entry .facts {
+    display: flex;
+    gap: 1rem;
     grid-row: 2;
     padding-bottom: 1rem;
     margin-top: -0.875rem;

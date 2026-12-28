@@ -8,6 +8,12 @@ export interface Source {
   mine: boolean;
 }
 
+/** Na lista, cada livro traz também o progresso de quem está lendo. */
+export interface LibrarySource extends Source {
+  /** De 0 a 1, ou nulo se a pessoa ainda não começou. */
+  progress: number | null;
+}
+
 export interface Block {
   id: string;
   kind: 'paragraph' | 'heading' | 'quote' | 'footnote';
@@ -25,6 +31,26 @@ export interface Section {
 
 export interface Book extends Source {
   sections: Section[];
+}
+
+/** O endereço de um trecho, com uma cópia das palavras para conferir. */
+export interface Passage {
+  startBlockId: string;
+  startOffset: number;
+  endBlockId: string;
+  endOffset: number;
+  quote: string;
+}
+
+export interface Highlight extends Passage {
+  id: string;
+}
+
+export interface Reading {
+  highlights: Highlight[];
+  readSectionIds: string[];
+  /** O parágrafo onde a pessoa parou. */
+  blockId: string | null;
 }
 
 export type SourceDetails = Pick<Source, 'title' | 'author' | 'language'>;
@@ -52,13 +78,13 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
 const json = async <T>(path: string, init?: RequestInit) =>
   (await (await request(path, init)).json()) as T;
 
-const patch = (body: unknown): RequestInit => ({
-  method: 'PATCH',
+const withBody = (method: string, body: unknown): RequestInit => ({
+  method,
   headers: { 'content-type': 'application/json' },
   body: JSON.stringify(body),
 });
 
-export const listSources = () => json<Source[]>('/api/sources');
+export const listSources = () => json<LibrarySource[]>('/api/sources');
 
 export const getBook = (id: string) => json<Book>(`/api/sources/${id}`);
 
@@ -71,7 +97,7 @@ export function uploadSource(file: File) {
 export const updateSource = (id: string, details: SourceDetails) =>
   json<Source>(
     `/api/sources/${id}`,
-    patch({
+    withBody('PATCH', {
       title: details.title,
       author: details.author ?? '',
       language: details.language ?? '',
@@ -88,5 +114,34 @@ export const setByAuthor = (
 ) =>
   json<{ byAuthor: boolean; sectionIds: string[] }>(
     `/api/sources/${sourceId}/sections/${sectionId}`,
-    patch({ byAuthor }),
+    withBody('PATCH', { byAuthor }),
   );
+
+export const getReading = (sourceId: string) =>
+  json<Reading>(`/api/sources/${sourceId}/reading`);
+
+export const addHighlight = (sourceId: string, passage: Passage) =>
+  json<Highlight>(
+    `/api/sources/${sourceId}/highlights`,
+    withBody('POST', passage),
+  );
+
+export const removeHighlight = (sourceId: string, id: string) =>
+  request(`/api/sources/${sourceId}/highlights/${id}`, { method: 'DELETE' });
+
+export const setSectionRead = (
+  sourceId: string,
+  sectionId: string,
+  read: boolean,
+) =>
+  json<{ read: boolean; sectionIds: string[] }>(
+    `/api/sources/${sourceId}/sections/${sectionId}/read`,
+    withBody('PUT', { read }),
+  );
+
+export const savePosition = (sourceId: string, blockId: string) =>
+  request(`/api/sources/${sourceId}/position`, {
+    ...withBody('PUT', { blockId }),
+    // O pedido termina mesmo se a pessoa fechar a aba.
+    keepalive: true,
+  });

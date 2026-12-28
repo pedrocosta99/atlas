@@ -7,19 +7,20 @@ import {
   type TextFormat,
   UnreadableFileError,
 } from '@atlas/rag';
-import { and, asc, desc, eq, gt, gte, lt, lte, min } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 
 import type { FileStore } from './files.ts';
+import { sectionWithParts } from './sections.ts';
+import { toUuid } from './uuid.ts';
 
-const { sources, sections, blocks } = schema;
+const { sources, sections, blocks, readingPositions } = schema;
 
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_FIELD_LENGTH = 500;
 // O Postgres aceita até 65.535 valores por comando, e cada bloco usa 6.
 const ROWS_PER_INSERT = 5000;
-const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
 /** Rotas da biblioteca. Quem monta garante que `user` já está logado. */
 export function sourceRoutes(db: Db, files: FileStore) {
@@ -38,15 +39,32 @@ export function sourceRoutes(db: Db, files: FileStore) {
 
   app.get('/', async (c) => {
     const userId = c.get('user').id;
+    const access = accessFor(db, userId);
     const rows = await db
-      .select({ ...publicFields, ownerId: sources.ownerId })
+      .select({
+        ...publicFields,
+        ownerId: sources.ownerId,
+        position: blocks.position,
+        lastPosition: sql<number>`(select max(b.position) from ${blocks} b where b.source_id = ${sources.id})`,
+      })
       .from(sources)
-      .where(accessFor(db, userId).allowed('read', 'Source'))
+      .leftJoin(
+        readingPositions,
+        and(
+          eq(readingPositions.sourceId, sources.id),
+          access.allowed('read', 'ReadingPosition'),
+        ),
+      )
+      .leftJoin(blocks, eq(blocks.id, readingPositions.blockId))
+      .where(access.allowed('read', 'Source'))
       .orderBy(desc(sources.createdAt));
     return c.json(
-      rows.map(({ ownerId, ...source }) => ({
+      rows.map(({ ownerId, position, lastPosition, ...source }) => ({
         ...source,
         mine: ownerId === userId,
+        /** De 0 a 1, ou nulo se a pessoa ainda não abriu o livro. */
+        progress:
+          position === null ? null : position / Math.max(lastPosition, 1),
       })),
     );
   });
@@ -150,48 +168,18 @@ export function sourceRoutes(db: Db, files: FileStore) {
     const byAuthor = (body as { byAuthor?: unknown } | null)?.byAuthor;
     if (typeof byAuthor !== 'boolean') return c.json({ error: 'invalid' }, 400);
 
-    const [section] = await db
-      .select({
-        sourceId: sections.sourceId,
-        position: sections.position,
-        level: sections.level,
-      })
-      .from(sections)
-      .innerJoin(sources, eq(sources.id, sections.sourceId))
-      .where(
-        and(
-          eq(sections.id, toUuid(c.req.param('sectionId'))),
-          ownSource(c.get('user').id, c.req.param('id'), 'update'),
-        ),
-      );
-    if (!section) return c.json({ error: 'not_found' }, 404);
-
-    const inSource = eq(sections.sourceId, section.sourceId);
-    // A próxima seção do mesmo nível, ou acima, é onde as subseções acabam.
-    const [next] = await db
-      .select({ position: min(sections.position) })
-      .from(sections)
-      .where(
-        and(
-          inSource,
-          gt(sections.position, section.position),
-          lte(sections.level, section.level),
-        ),
-      );
-    const changed = await db
+    const { id: sourceId, sectionId } = c.req.param();
+    const sectionIds = await sectionWithParts(
+      db,
+      { sourceId, sectionId },
+      accessFor(db, c.get('user').id).allowed('update', 'Source'),
+    );
+    if (sectionIds.length === 0) return c.json({ error: 'not_found' }, 404);
+    await db
       .update(sections)
       .set({ byAuthor })
-      .where(
-        and(
-          inSource,
-          gte(sections.position, section.position),
-          next?.position == null
-            ? undefined
-            : lt(sections.position, next.position),
-        ),
-      )
-      .returning({ id: sections.id });
-    return c.json({ byAuthor, sectionIds: changed.map(({ id }) => id) });
+      .where(inArray(sections.id, sectionIds));
+    return c.json({ byAuthor, sectionIds });
   });
 
   /** A pessoa corrige o que o arquivo informou errado. */
@@ -265,10 +253,6 @@ export function sourceRoutes(db: Db, files: FileStore) {
 
   return app;
 }
-
-/** O Postgres daria erro ao comparar um uuid com outro texto. */
-const toUuid = (id: string) =>
-  UUID.test(id) ? id : '00000000-0000-0000-0000-000000000000';
 
 function formatOf(name: string): TextFormat | undefined {
   if (/\.epub$/i.test(name)) return 'epub';

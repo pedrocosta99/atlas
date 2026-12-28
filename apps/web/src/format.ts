@@ -16,3 +16,6 @@ export const languageOptions = (current: string | null) =>
   [...new Set([...COMMON, ...(current ? [current] : [])])]
     .map((code) => ({ code, name: languageName(code) }))
     .sort((a, b) => a.name.localeCompare(b.name));
+
+const percentages = new Intl.NumberFormat('en', { style: 'percent' });
+export const percent = (value: number) => percentages.format(value);

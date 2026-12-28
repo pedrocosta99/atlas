@@ -6,12 +6,13 @@ import {
   ApiError,
   deleteSource,
   listSources,
+  type LibrarySource,
   type Source,
   updateSource,
   uploadSource,
 } from './api.ts';
 import { SignOut } from './app.tsx';
-import { languageName, languageOptions } from './language.ts';
+import { languageName, languageOptions, percent } from './format.ts';
 import { useSession } from './session.ts';
 
 const LIBRARY = ['sources'];
@@ -139,15 +140,26 @@ function AddBooks({ onAdded }: { onAdded: (id: string | null) => void }) {
   );
 }
 
-function Entry({ source, onEdit }: { source: Source; onEdit: () => void }) {
+interface EntryProps {
+  source: LibrarySource;
+  onEdit: () => void;
+}
+
+function Entry({ source, onEdit }: EntryProps) {
   return (
     <div className="entry">
       <Link to="/read/$sourceId" params={{ sourceId: source.id }}>
         <span className="title">{source.title}</span>
         <span className="author">{source.author ?? 'Unknown author'}</span>
       </Link>
-      <span className="language">
-        {source.language && languageName(source.language)}
+      <span className="facts">
+        <span>{source.language && languageName(source.language)}</span>
+        {source.progress !== null && (
+          <span>
+            <span className="visually-hidden">Reading progress: </span>
+            {percent(source.progress)}
+          </span>
+        )}
       </span>
       {source.mine && (
         <button
