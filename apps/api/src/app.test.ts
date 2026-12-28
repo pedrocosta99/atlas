@@ -116,7 +116,13 @@ async function login(app: App, email: string, emailVerified = true) {
   const state = google.searchParams.get('state') ?? '';
   const callback = await app.request(
     `${BASE_URL}/api/auth/callback/google?code=codigo&state=${encodeURIComponent(state)}`,
-    { headers: { cookie: cookiesFrom(start) } },
+    {
+      headers: {
+        cookie: cookiesFrom(start),
+        'x-atlas-client-ip': '1.1.1.1',
+        'x-forwarded-for': '2.2.2.2, 203.0.113.7',
+      },
+    },
   );
   return { google, callback, cookie: cookiesFrom(callback) };
 }
@@ -198,4 +204,11 @@ it('serve a tela com uma política que bloqueia scripts de fora', async () => {
   } finally {
     await rm(webDir, { recursive: true });
   }
+});
+
+it('registra o endereço visto pelo Cloud Run, não o que a pessoa inventou', async () => {
+  await login(appFor(INVITED), INVITED);
+  expect(await db.select().from(schema.sessions)).toMatchObject([
+    { ipAddress: '203.0.113.7' },
+  ]);
 });

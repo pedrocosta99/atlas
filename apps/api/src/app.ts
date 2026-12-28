@@ -2,7 +2,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { secureHeaders } from 'hono/secure-headers';
 
-import { type Auth, isAllowed } from './auth.ts';
+import { type Auth, CLIENT_IP_HEADER, isAllowed } from './auth.ts';
 
 interface Deps {
   auth: Auth;
@@ -34,7 +34,15 @@ export function createApp({ auth, allowedEmails, webDir }: Deps) {
   // Não consulta o banco: cada checagem acordaria o Neon, que desliga quando parado.
   app.get('/health', (c) => c.json({ status: 'ok' }));
 
-  app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
+  app.on(['GET', 'POST'], '/api/auth/*', (c) => {
+    // Quem chama pode inventar o começo do X-Forwarded-For; só o último endereço
+    // é escrito pelo Cloud Run. É ele que conta no limite de tentativas de login.
+    const headers = new Headers(c.req.raw.headers);
+    const ip = headers.get('x-forwarded-for')?.split(',').at(-1)?.trim();
+    headers.delete(CLIENT_IP_HEADER);
+    if (ip) headers.set(CLIENT_IP_HEADER, ip);
+    return auth.handler(new Request(c.req.raw, { headers }));
+  });
 
   // Tudo em /api registrado daqui para baixo exige login.
   app.use('/api/*', async (c, next) => {
