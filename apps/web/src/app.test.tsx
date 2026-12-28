@@ -1,9 +1,9 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Book, Source } from './api.ts';
+import type { Book, LibrarySource, Reading } from './api.ts';
 import { createQueryClient } from './query-client.ts';
 import { createAppRouter } from './router.tsx';
 
@@ -101,7 +101,7 @@ it('mostra erro quando a API falha', async () => {
   expect(await button('Try again')).toBeTruthy();
 });
 
-const FREUD: Source = {
+const FREUD: LibrarySource = {
   id: 'freud',
   title: 'Jenseits des Lustprinzips',
   author: 'Sigmund Freud',
@@ -109,6 +109,7 @@ const FREUD: Source = {
   format: 'epub',
   visibility: 'private',
   mine: true,
+  progress: null,
 };
 const signedIn = { '/api/me': () => Response.json(ANA) };
 const failure = (status: number, error: string) =>
@@ -127,7 +128,7 @@ describe('biblioteca', () => {
   });
 
   it('depois de um envio, abre os dados do livro para conferir', async () => {
-    const shelf: Source[] = [];
+    const shelf: LibrarySource[] = [];
     let saved: unknown;
     open({
       ...signedIn,
@@ -235,11 +236,42 @@ describe('leitura', () => {
       section('s2', 'II.', [block('b3', 'três', '4')]),
     ],
   };
+  const UNREAD: Reading = { highlights: [], readSectionIds: [], blockId: null };
+  const PASSAGE = {
+    startBlockId: 'b2',
+    startOffset: 0,
+    endBlockId: 'b2',
+    endOffset: 4,
+    quote: 'dois',
+  };
+  const scrolled = vi.fn();
+
+  // O jsdom não desenha a página: não tem rolagem nem posição do texto.
+  beforeEach(() => {
+    scrolled.mockClear();
+    vi.stubGlobal('CSS', { escape: (text: string) => text });
+    vi.stubGlobal('scrollTo', () => undefined);
+    Element.prototype.scrollIntoView = function () {
+      scrolled(this.id || this.textContent);
+    };
+    // O segundo capítulo fica abaixo da tela: o atual é o primeiro.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: Element) {
+        return new DOMRect(0, this.closest('#s2') ? 2000 : 90, 100, 20);
+      },
+    );
+    Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+    Range.prototype.getBoundingClientRect = () => new DOMRect();
+  });
+
   const openBook = (book: Book, routes = {}) =>
     open(
       {
         ...signedIn,
         '/api/sources/freud': () => Response.json(book),
+        '/api/sources/freud/reading': () => Response.json(UNREAD),
+        'PUT /api/sources/freud/position': () =>
+          new Response(null, { status: 204 }),
         ...routes,
       },
       '/read/freud',
@@ -255,10 +287,6 @@ describe('leitura', () => {
   });
 
   it('o sumário leva ao capítulo', async () => {
-    const scrolled = vi.fn();
-    Element.prototype.scrollIntoView = function () {
-      scrolled(this.id);
-    };
     openBook(BOOK);
     fireEvent.click(await button('II.'));
     expect(scrolled).toHaveBeenCalledWith('s2');
@@ -270,10 +298,71 @@ describe('leitura', () => {
       'PATCH /api/sources/freud/sections/s1': () =>
         Response.json({ byAuthor: false, sectionIds: ['s1'] }),
     });
-    fireEvent.click(await screen.findByLabelText('Written by Sigmund Freud'));
-    expect(
-      await screen.findByText('Not written by Sigmund Freud'),
-    ).toBeTruthy();
+    const author = await screen.findByLabelText<HTMLInputElement>(
+      'Written by Sigmund Freud',
+    );
+    fireEvent.click(author);
+    await vi.waitFor(() => expect(author.checked).toBe(false));
+  });
+
+  it('abre no parágrafo onde a pessoa parou', async () => {
+    openBook(BOOK, {
+      '/api/sources/freud/reading': () =>
+        Response.json({ ...UNREAD, blockId: 'b3' }),
+    });
+    await screen.findByText('três');
+    expect(scrolled).toHaveBeenCalledWith(expect.stringContaining('três'));
+  });
+
+  it('destaca o texto selecionado e depois remove', async () => {
+    const saved: unknown[] = [];
+    openBook(BOOK, {
+      '/api/sources/freud/reading': () =>
+        Response.json({
+          ...UNREAD,
+          highlights: saved.map(() => ({ ...PASSAGE, id: 'h1' })),
+        }),
+      'POST /api/sources/freud/highlights': (init: RequestInit) => {
+        saved.push(JSON.parse(init.body as string));
+        return Response.json({ ...PASSAGE, id: 'h1' }, { status: 201 });
+      },
+      'DELETE /api/sources/freud/highlights/h1': () => {
+        saved.pop();
+        return new Response(null, { status: 204 });
+      },
+    });
+    const text = (await screen.findByText('dois')).firstChild!;
+    document.getSelection()?.setBaseAndExtent(text, 0, text, 4);
+    fireEvent.click(await button('Highlight'));
+    await button('Remove highlight: dois');
+    expect(saved).toEqual([PASSAGE]);
+    expect(document.querySelector('mark')?.textContent).toBe('dois');
+
+    fireEvent.click(await button('Remove highlight: dois'));
+    await screen.findByText(/Select a passage/);
+    expect(document.querySelector('mark')).toBeNull();
+  });
+
+  it('avisa quando o destaque não foi salvo, e deixa tentar de novo', async () => {
+    openBook(BOOK, {
+      'POST /api/sources/freud/highlights': () => failure(500, 'unknown'),
+    });
+    const text = (await screen.findByText('dois')).firstChild!;
+    document.getSelection()?.setBaseAndExtent(text, 0, text, 4);
+    fireEvent.click(await button('Highlight'));
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'wasn’t saved',
+    );
+    expect(await button('Highlight')).toBeTruthy();
+  });
+
+  it('marca um capítulo como lido, e o sumário mostra', async () => {
+    openBook(BOOK, {
+      'PUT /api/sources/freud/sections/s1/read': () =>
+        Response.json({ read: true, sectionIds: ['s1'] }),
+    });
+    fireEvent.click(await screen.findByLabelText('I’ve read this'));
+    expect(await screen.findByRole('img', { name: 'Read' })).toBeTruthy();
   });
 
   it('avisa quando o livro não existe ou não é mais compartilhado', async () => {
@@ -281,6 +370,7 @@ describe('leitura', () => {
       {
         ...signedIn,
         '/api/sources/freud': () => failure(404, 'not_found'),
+        '/api/sources/freud/reading': () => failure(404, 'not_found'),
       },
       '/read/freud',
     );

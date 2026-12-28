@@ -1,15 +1,30 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
+  addHighlight,
   ApiError,
   type Block,
   type Book,
   getBook,
+  getReading,
+  type Highlight,
+  type Passage,
+  type Reading,
+  removeHighlight,
+  savePosition,
   type Section,
-  setByAuthor,
 } from './api.ts';
+import { percent } from './format.ts';
+import { Highlighter } from './highlighter.tsx';
+import { type Mark, marksByBlock, splitByMarks } from './passage.ts';
+import { Study } from './study.tsx';
+import { findBlock, useReadingPlace } from './use-reading-place.ts';
+
+/** Tentar de novo não ajuda quando a resposta é "não pode" ou "não existe". */
+const retry = (count: number, error: Error) =>
+  !(error instanceof ApiError && error.status < 500) && count < 2;
 
 export function Reader({ sourceId }: { sourceId: string }) {
   const book = useQuery({
@@ -17,46 +32,75 @@ export function Reader({ sourceId }: { sourceId: string }) {
     queryFn: () => getBook(sourceId),
     // O texto não muda depois do envio.
     staleTime: Infinity,
-    retry: (count, error) =>
-      !(error instanceof ApiError && error.status < 500) && count < 2,
+    retry,
+  });
+  const reading = useQuery({
+    queryKey: ['reading', sourceId],
+    queryFn: () => getReading(sourceId),
+    // Busca de novo a cada abertura: a pessoa pode ter lido em outro aparelho.
+    gcTime: 0,
+    retry,
   });
 
-  if (book.isPending) {
+  if (book.data && reading.data) {
+    return <OpenBook book={book.data} reading={reading.data} />;
+  }
+  const error = book.error ?? reading.error;
+  if (!error) {
     return (
       <div className="notice">
         <p role="status">Opening the book…</p>
       </div>
     );
   }
-  if (book.isError) {
-    const missing = book.error instanceof ApiError && book.error.status === 404;
-    return (
-      <div className="notice">
-        <p role="alert">
-          {missing
-            ? 'This book isn’t in your library. It may have been removed, or is no longer shared.'
-            : 'The book didn’t load.'}
-        </p>
-        {!missing && (
-          <button onClick={() => void book.refetch()}>Try again</button>
-        )}
-        <Link to="/">Go to your library</Link>
-      </div>
-    );
-  }
-  return <OpenBook book={book.data} />;
+  const missing = error instanceof ApiError && error.status === 404;
+  return (
+    <div className="notice">
+      <p role="alert">
+        {missing
+          ? 'This book isn’t in your library. It may have been removed, or is no longer shared.'
+          : 'The book didn’t load.'}
+      </p>
+      {!missing && (
+        <button
+          onClick={() => {
+            if (book.isError) void book.refetch();
+            if (reading.isError) void reading.refetch();
+          }}
+        >
+          Try again
+        </button>
+      )}
+      <Link to="/">Go to your library</Link>
+    </div>
+  );
 }
 
 type Drawer = 'contents' | 'study' | null;
 
-function OpenBook({ book }: { book: Book }) {
-  const [currentId, setCurrentId] = useState(book.sections[0]?.id);
+function OpenBook({ book, reading }: { book: Book; reading: Reading }) {
+  const text = useRef<HTMLElement>(null);
+  const highlights = useHighlights(book.id);
+  const queryClient = useQueryClient();
+  const place = useMutation({
+    mutationFn: (blockId: string) => savePosition(book.id, blockId),
+    // A biblioteca mostra o progresso.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sources'] }),
+  });
+  const { sectionId: currentId, progress } = useReadingPlace({
+    startAt: reading.blockId,
+    firstSectionId: book.sections[0]?.id,
+    onSave: place.mutate,
+  });
+  const marks = useMemo(
+    () => marksByBlock(book.sections, reading.highlights),
+    [book.sections, reading.highlights],
+  );
   // Em telas estreitas, os painéis abrem por cima do texto, um de cada vez.
   const [drawer, setDrawer] = useState<Drawer>(null);
   const toggle = (name: Drawer) =>
     setDrawer((open) => (open === name ? null : name));
   const current = book.sections.find((s) => s.id === currentId);
-  useCurrentSection(setCurrentId);
 
   useEffect(() => {
     const previous = document.title;
@@ -83,6 +127,14 @@ function OpenBook({ book }: { book: Book }) {
     setDrawer(null);
   };
 
+  const goToHighlight = ({ id, startBlockId }: Highlight) => {
+    const mark = document.querySelector(`[data-highlight="${CSS.escape(id)}"]`);
+    // Um destaque mais novo pode cobrir este por inteiro.
+    if (mark) mark.scrollIntoView({ block: 'center' });
+    else findBlock(startBlockId)?.scrollIntoView();
+    setDrawer(null);
+  };
+
   return (
     <div className="reader" data-drawer={drawer}>
       <header>
@@ -91,6 +143,10 @@ function OpenBook({ book }: { book: Book }) {
           {book.title}
           {book.author && <span> {book.author}</span>}
         </h1>
+        <span className="progress">
+          <span className="visually-hidden">Reading progress: </span>
+          {percent(progress)}
+        </span>
         <button
           className="only-narrow"
           aria-expanded={drawer === 'contents'}
@@ -108,13 +164,27 @@ function OpenBook({ book }: { book: Book }) {
       </header>
       <Contents
         sections={book.sections}
+        readIds={reading.readSectionIds}
         currentId={currentId}
         onChoose={goTo}
       />
-      <main lang={book.language ?? undefined}>
-        <Text sections={book.sections} author={book.author} />
+      <main ref={text} lang={book.language ?? undefined}>
+        <Text sections={book.sections} author={book.author} marks={marks} />
       </main>
-      <Study book={book} current={current} />
+      <Highlighter
+        text={text}
+        busy={highlights.busy}
+        failed={highlights.failed}
+        onAdd={highlights.add}
+        onRemove={highlights.remove}
+      />
+      <Study
+        book={book}
+        reading={reading}
+        section={current}
+        onGoTo={goToHighlight}
+        onRemove={highlights.remove}
+      />
       {drawer && (
         <button
           className="backdrop"
@@ -126,43 +196,43 @@ function OpenBook({ book }: { book: Book }) {
   );
 }
 
-// Logo abaixo de onde uma seção para quando é escolhida no sumário (`scroll-margin-top`).
-const READING_LINE = 110;
-
-/** A seção atual é a última que já passou do alto da tela. */
-function useCurrentSection(onChange: (id: string) => void) {
-  useEffect(() => {
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      let current: Element | undefined;
-      for (const section of document.querySelectorAll('.reader main section')) {
-        if (current && section.getBoundingClientRect().top > READING_LINE)
-          break;
-        current = section;
-      }
-      if (current) onChange(current.id);
-    };
-    const schedule = () => {
-      frame ||= requestAnimationFrame(update);
-    };
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
-    return () => {
-      window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
-      cancelAnimationFrame(frame);
-    };
-  }, [onChange]);
+function useHighlights(sourceId: string) {
+  const queryClient = useQueryClient();
+  const update = (change: (old: Highlight[]) => Highlight[]) =>
+    queryClient.setQueryData<Reading>(
+      ['reading', sourceId],
+      (old) => old && { ...old, highlights: change(old.highlights) },
+    );
+  const add = useMutation({
+    mutationFn: (passage: Passage) => addHighlight(sourceId, passage),
+    onSuccess: async (highlight) => {
+      update((old) => [...old, highlight]);
+      // A API devolve a lista na ordem do texto.
+      await queryClient.invalidateQueries({ queryKey: ['reading', sourceId] });
+    },
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => removeHighlight(sourceId, id),
+    onSuccess: (_, id) => update((old) => old.filter((h) => h.id !== id)),
+  });
+  return {
+    busy: add.isPending || remove.isPending,
+    failed: add.isError || remove.isError,
+    add: (passage: Passage, done: () => void) =>
+      add.mutate(passage, { onSuccess: done }),
+    remove: (id: string, done?: () => void) =>
+      remove.mutate(id, { onSuccess: () => done?.() }),
+  };
 }
 
 interface ContentsProps {
   sections: Section[];
+  readIds: string[];
   currentId: string | undefined;
   onChoose: (id: string) => void;
 }
 
-function Contents({ sections, currentId, onChoose }: ContentsProps) {
+function Contents({ sections, readIds, currentId, onChoose }: ContentsProps) {
   const currentItem = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     // jsdom não implementa a rolagem.
@@ -180,7 +250,12 @@ function Contents({ sections, currentId, onChoose }: ContentsProps) {
               data-other-author={!section.byAuthor || undefined}
               onClick={() => onChoose(section.id)}
             >
-              {section.title ?? 'Opening pages'}
+              <span>{section.title ?? 'Opening pages'}</span>
+              {readIds.includes(section.id) && (
+                <span className="done" role="img" aria-label="Read">
+                  ✓
+                </span>
+              )}
             </button>
           </li>
         ))}
@@ -193,9 +268,11 @@ function Contents({ sections, currentId, onChoose }: ContentsProps) {
 const Text = memo(function Text({
   sections,
   author,
+  marks,
 }: {
   sections: Section[];
   author: string | null;
+  marks: Map<string, Mark[]>;
 }) {
   const pages = newPages(sections);
   return sections.map((section, index) => (
@@ -217,6 +294,7 @@ const Text = memo(function Text({
           block={block}
           level={section.level}
           page={pages.get(block.id)}
+          marks={marks.get(block.id)}
         />
       ))}
     </section>
@@ -238,9 +316,15 @@ interface TextBlockProps {
   block: Block;
   level: number;
   page: string | undefined;
+  marks: Mark[] | undefined;
 }
 
-function TextBlock({ block, level, page }: TextBlockProps) {
+const TextBlock = memo(function TextBlock({
+  block,
+  level,
+  page,
+  marks,
+}: TextBlockProps) {
   const Tag =
     block.kind === 'heading'
       ? level === 1
@@ -258,103 +342,19 @@ function TextBlock({ block, level, page }: TextBlockProps) {
         </span>
       )}
       {/* O endereço de um trecho conta caracteres daqui: só o texto do bloco entra. */}
-      <Tag data-block={block.id}>{block.text}</Tag>
+      <Tag data-block={block.id}>
+        {marks
+          ? splitByMarks(block.text, marks).map((part) =>
+              part.highlightId ? (
+                <mark key={part.start} data-highlight={part.highlightId}>
+                  {part.text}
+                </mark>
+              ) : (
+                part.text
+              ),
+            )
+          : block.text}
+      </Tag>
     </div>
   );
-}
-
-const TABS = ['Notes', 'Reading', 'Links'] as const;
-type Tab = (typeof TABS)[number];
-
-function Study({
-  book,
-  current,
-}: {
-  book: Book;
-  current: Section | undefined;
-}) {
-  const [tab, setTab] = useState<Tab>('Reading');
-  return (
-    <aside className="study" aria-label="Study">
-      <div role="tablist" aria-label="Study panel">
-        {TABS.map((name) => (
-          <button
-            key={name}
-            role="tab"
-            id={`tab-${name}`}
-            aria-selected={tab === name}
-            aria-controls="tab-panel"
-            onClick={() => setTab(name)}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`}>
-        {tab === 'Notes' && (
-          <p>
-            Your notes on this book will live here. They come in a later step.
-          </p>
-        )}
-        {tab === 'Links' && (
-          <p>
-            Related passages from other authors, and from your own notes, will
-            appear here. They come in a later step.
-          </p>
-        )}
-        {tab === 'Reading' && current && (
-          <ReadingNow book={book} section={current} />
-        )}
-      </div>
-    </aside>
-  );
-}
-
-function ReadingNow({ book, section }: { book: Book; section: Section }) {
-  const queryClient = useQueryClient();
-  const mark = useMutation({
-    mutationFn: (byAuthor: boolean) =>
-      setByAuthor(book.id, section.id, byAuthor),
-    onSuccess: ({ byAuthor, sectionIds }) => {
-      const changed = new Set(sectionIds);
-      queryClient.setQueryData<Book>(
-        ['book', book.id],
-        (old) =>
-          old && {
-            ...old,
-            sections: old.sections.map((s) =>
-              changed.has(s.id) ? { ...s, byAuthor } : s,
-            ),
-          },
-      );
-    },
-  });
-
-  return (
-    <>
-      <p className="now" lang={book.language ?? undefined}>
-        {section.title ?? 'Opening pages'}
-      </p>
-      {book.mine ? (
-        <>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={section.byAuthor}
-              disabled={mark.isPending}
-              onChange={(event) => mark.mutate(event.target.checked)}
-            />
-            Written by {book.author ?? 'the author'}
-          </label>
-          <p className="hint">
-            Uncheck it for a translator’s or editor’s introduction. It also
-            applies to the parts inside this one.
-          </p>
-          {mark.isError && <p role="alert">That wasn’t saved. Try again.</p>}
-        </>
-      ) : (
-        !section.byAuthor && <p>Not written by {book.author ?? 'the author'}</p>
-      )}
-    </>
-  );
-}
+});

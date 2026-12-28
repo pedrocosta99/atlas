@@ -1,0 +1,102 @@
+import type { Highlight, Passage, Section } from './api.ts';
+
+/** O mesmo limite da API. */
+export const MAX_QUOTE_LENGTH = 10_000;
+
+/** O trecho selecionado no texto, sem espaços nas pontas, ou nulo se não houver. */
+export function selectedPassage(root: Element): Passage | null {
+  const selection = document.getSelection();
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
+    return null;
+  }
+  const range = selection.getRangeAt(0);
+  const parts = [...root.querySelectorAll<HTMLElement>('[data-block]')]
+    .filter((element) => range.intersectsNode(element))
+    .map((element) => {
+      const text = element.textContent ?? '';
+      // A seleção pode começar ou acabar fora do texto, como no número da página.
+      let start = element.contains(range.startContainer)
+        ? offsetIn(element, range.startContainer, range.startOffset)
+        : 0;
+      let end = element.contains(range.endContainer)
+        ? offsetIn(element, range.endContainer, range.endOffset)
+        : text.length;
+      const picked = text.slice(start, end);
+      start += picked.length - picked.trimStart().length;
+      end -= picked.length - picked.trimEnd().length;
+      return { id: element.dataset.block ?? '', text, start, end };
+    })
+    // Três cliques selecionam até o começo do parágrafo seguinte, que fica de fora.
+    .filter(({ start, end }) => start < end);
+
+  const first = parts[0];
+  const last = parts.at(-1);
+  if (!first || !last) return null;
+  const quote = parts
+    .map((part) =>
+      part.text.slice(
+        part === first ? part.start : 0,
+        part === last ? part.end : undefined,
+      ),
+    )
+    .join('\n');
+  return {
+    startBlockId: first.id,
+    startOffset: first.start,
+    endBlockId: last.id,
+    endOffset: last.end,
+    quote,
+  };
+}
+
+/** Caracteres do começo do bloco até um ponto, mesmo com destaques no meio. */
+function offsetIn(element: Element, node: Node, offset: number): number {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  range.setEnd(node, offset);
+  return range.toString().length;
+}
+
+export interface Mark {
+  id: string;
+  start: number;
+  end: number;
+}
+
+/** Divide cada destaque pelos blocos que ele atravessa. */
+export function marksByBlock(
+  sections: Section[],
+  highlights: Highlight[],
+): Map<string, Mark[]> {
+  const blocks = sections.flatMap((section) => section.blocks);
+  const order = new Map(blocks.map((block, index) => [block.id, index]));
+  const marks = new Map<string, Mark[]>();
+  for (const highlight of highlights) {
+    const first = order.get(highlight.startBlockId);
+    const last = order.get(highlight.endBlockId);
+    if (first === undefined || last === undefined) continue;
+    for (const [i, block] of blocks.slice(first, last + 1).entries()) {
+      const mark = {
+        id: highlight.id,
+        start: i === 0 ? highlight.startOffset : 0,
+        end: first + i === last ? highlight.endOffset : block.text.length,
+      };
+      marks.set(block.id, [...(marks.get(block.id) ?? []), mark]);
+    }
+  }
+  return marks;
+}
+
+/** Corta o texto onde um destaque começa ou acaba. Num cruzamento, vale o último. */
+export function splitByMarks(
+  text: string,
+  marks: Mark[],
+): { text: string; start: number; highlightId: string | undefined }[] {
+  const edges = marks.flatMap((mark) => [mark.start, mark.end]);
+  const cuts = [...new Set([0, ...edges, text.length])].sort((a, b) => a - b);
+  return cuts.slice(0, -1).map((start, i) => ({
+    text: text.slice(start, cuts[i + 1]),
+    start,
+    highlightId: marks.findLast((m) => m.start <= start && start < m.end)?.id,
+  }));
+}

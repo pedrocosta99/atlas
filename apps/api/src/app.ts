@@ -6,6 +6,7 @@ import { secureHeaders } from 'hono/secure-headers';
 
 import { type Auth, CLIENT_IP_HEADER, isAllowed } from './auth.ts';
 import type { FileStore } from './files.ts';
+import { readingRoutes } from './reading.ts';
 import { sourceRoutes } from './sources.ts';
 
 interface Deps {
@@ -70,6 +71,7 @@ export function createApp({ db, files, auth, allowedEmails, webDir }: Deps) {
   });
 
   app.route('/api/sources', sourceRoutes(db, files));
+  app.route('/api/sources', readingRoutes(db));
 
   // Um endereço errado da API não pode devolver a página.
   app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));

@@ -1,0 +1,115 @@
+import { type CSSProperties, type RefObject, useEffect, useState } from 'react';
+
+import type { Passage } from './api.ts';
+import { MAX_QUOTE_LENGTH, selectedPassage } from './passage.ts';
+
+interface Point {
+  x: number;
+  y: number;
+}
+type Target =
+  | { kind: 'selection'; passage: Passage; at: Point }
+  | { kind: 'highlight'; id: string; at: Point };
+
+interface Props {
+  text: RefObject<HTMLElement | null>;
+  busy: boolean;
+  failed: boolean;
+  onAdd: (passage: Passage, done: () => void) => void;
+  onRemove: (id: string, done: () => void) => void;
+}
+
+/** O botão que aparece junto do texto selecionado, ou de um destaque clicado. */
+export function Highlighter({ text, busy, failed, onAdd, onRemove }: Props) {
+  const [target, setTarget] = useState<Target | null>(null);
+  const close = () => setTarget(null);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const update = () => {
+      const passage = text.current && selectedPassage(text.current);
+      const selection = document.getSelection();
+      if (passage && selection) {
+        const at = below(selection.getRangeAt(0));
+        setTarget({ kind: 'selection', passage, at });
+      } else {
+        // Um clique num destaque também desfaz a seleção, e não deve fechar o botão dele.
+        setTarget((old) => (old?.kind === 'selection' ? null : old));
+      }
+    };
+    // A seleção muda a cada letra enquanto a pessoa arrasta.
+    const onSelection = () => {
+      clearTimeout(timer);
+      timer = setTimeout(update, 150);
+    };
+    const onClick = (event: MouseEvent) => {
+      if (!(event.target instanceof Element)) return;
+      if (event.target.closest('.highlighter')) return;
+      const mark = event.target.closest<HTMLElement>('mark[data-highlight]');
+      if (mark?.dataset.highlight && document.getSelection()?.isCollapsed) {
+        const at = below(mark);
+        setTarget({ kind: 'highlight', id: mark.dataset.highlight, at });
+      } else {
+        setTarget((old) => (old?.kind === 'highlight' ? null : old));
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setTarget(null);
+    };
+    document.addEventListener('selectionchange', onSelection);
+    document.addEventListener('click', onClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('selectionchange', onSelection);
+      document.removeEventListener('click', onClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [text]);
+
+  if (!target) return null;
+  const position = {
+    '--x': `${target.at.x}px`,
+    '--y': `${target.at.y}px`,
+  } as CSSProperties;
+  const tooLong =
+    target.kind === 'selection' &&
+    target.passage.quote.length > MAX_QUOTE_LENGTH;
+
+  return (
+    <div className="highlighter" style={position}>
+      {tooLong ? (
+        <p>Too long to highlight. Choose a shorter passage.</p>
+      ) : (
+        <button
+          className="primary"
+          disabled={busy}
+          // Sem isto, apertar o botão desfaz a seleção antes do clique.
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => {
+            if (target.kind === 'highlight') onRemove(target.id, close);
+            else {
+              onAdd(target.passage, () => {
+                document.getSelection()?.removeAllRanges();
+                close();
+              });
+            }
+          }}
+        >
+          {target.kind === 'highlight' ? 'Remove highlight' : 'Highlight'}
+        </button>
+      )}
+      {failed && <p role="alert">That wasn’t saved. Try again.</p>}
+    </div>
+  );
+}
+
+/** Logo abaixo do fim do trecho, em posição da página: rola junto com o texto. */
+function below(target: Range | Element): Point {
+  const rects = [...target.getClientRects()];
+  const last = rects.at(-1) ?? target.getBoundingClientRect();
+  return {
+    x: last.left + last.width / 2 + window.scrollX,
+    y: last.bottom + window.scrollY,
+  };
+}
