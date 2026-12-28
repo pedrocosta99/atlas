@@ -80,7 +80,9 @@ const PROBLEMS: Record<string, string> = {
 
 const problemOf = (error: unknown) =>
   (error instanceof ApiError && error.code && PROBLEMS[error.code]) ||
-  'The upload didn’t finish. Try again.';
+  (error instanceof ApiError && error.status >= 500
+    ? 'Atlas couldn’t save this file. The file is fine: the problem is in Atlas.'
+    : 'The upload didn’t finish. Try again.');
 
 function AddBooks({ onAdded }: { onAdded: (id: string | null) => void }) {
   const queryClient = useQueryClient();

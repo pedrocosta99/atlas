@@ -7,6 +7,15 @@ image=${1:?Informe a imagem}
 # shellcheck source=infra/cloudrun/config.sh
 source "$(dirname "$0")/config.sh"
 
+# Sem o bucket, tudo parece no ar e só o envio de livros falha. Sem login, o Google
+# responde 401 para um bucket privado que existe e 404 para um que não existe.
+bucket_status=$(curl --silent --show-error --retry 3 --output /dev/null --write-out '%{http_code}' \
+  "https://storage.googleapis.com/storage/v1/b/$FILES_BUCKET")
+if [ "$bucket_status" = 404 ]; then
+  echo "O bucket $FILES_BUCKET não existe. Rode infra/cloudrun/setup.sh." >&2
+  exit 1
+fi
+
 # min 0: sem uso, não paga. max 2: teto de gasto, mesmo com muito tráfego.
 gcloud run deploy "$SERVICE" --quiet \
   --project="$PROJECT_ID" --region="$REGION" --image="$image" \

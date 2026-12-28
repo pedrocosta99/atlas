@@ -174,6 +174,17 @@ describe('biblioteca', () => {
     expect(answers).toEqual([]);
   });
 
+  it('não culpa o arquivo quando a falha é do Atlas', async () => {
+    open({
+      ...signedIn,
+      '/api/sources': () => Response.json([]),
+      'POST /api/sources': () => new Response(null, { status: 500 }),
+    });
+    await addFiles('bom.epub');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('the problem is in Atlas');
+  });
+
   it('só apaga depois de confirmar', async () => {
     const shelf = [FREUD];
     open({
