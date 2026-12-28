@@ -1,4 +1,5 @@
 import '@fontsource-variable/literata/opsz.css';
+import '@fontsource-variable/literata/opsz-italic.css';
 import './styles.css';
 
 import { QueryClientProvider } from '@tanstack/react-query';

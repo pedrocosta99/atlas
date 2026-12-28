@@ -4,5 +4,6 @@ export {
   type ExtractedSection,
   type ExtractedText,
   type TextFormat,
+  type TextStyle,
   UnreadableFileError,
 } from './types.ts';

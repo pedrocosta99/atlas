@@ -1,8 +1,16 @@
 export type TextFormat = 'epub' | 'text';
 
+/** Um pedaço do texto em itálico ou negrito: de `start` até `end`, sem incluir o último. */
+export interface TextStyle {
+  style: 'italic' | 'bold';
+  start: number;
+  end: number;
+}
+
 export interface ExtractedBlock {
   kind: 'paragraph' | 'heading' | 'quote' | 'footnote';
   text: string;
+  styles: TextStyle[];
   /** Página impressa onde o bloco começa, só quando o arquivo informa. */
   page: string | null;
 }

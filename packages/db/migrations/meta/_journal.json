@@ -29,6 +29,13 @@
       "when": 1798423980105,
       "tag": "0003_section_by_author",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798463770401,
+      "tag": "0004_block_styles",
+      "breakpoints": true
     }
   ]
 }

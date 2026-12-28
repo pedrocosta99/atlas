@@ -3,7 +3,7 @@ import { RouterProvider } from '@tanstack/react-router';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Book, LibrarySource, Reading } from './api.ts';
+import type { Block, Book, LibrarySource, Reading } from './api.ts';
 import { createQueryClient } from './query-client.ts';
 import { createAppRouter } from './router.tsx';
 
@@ -213,8 +213,13 @@ describe('biblioteca', () => {
 });
 
 describe('leitura', () => {
-  const block = (id: string, text: string, page: string | null) =>
-    ({ id, kind: 'paragraph', text, page }) as const;
+  const block = (id: string, text: string, page: string | null): Block => ({
+    id,
+    kind: 'paragraph',
+    text,
+    styles: [],
+    page,
+  });
   const section = (
     id: string,
     title: string,
@@ -284,6 +289,21 @@ describe('leitura', () => {
     expect(first.dataset.block).toBe('b1');
     const pages = [...document.querySelectorAll('.page')];
     expect(pages.map((p) => p.textContent)).toEqual(['Page 3', 'Page 4']);
+  });
+
+  it('mostra itálico e negrito', async () => {
+    const styled = {
+      ...block('b1', 'um dois três', null),
+      styles: [
+        { style: 'italic' as const, start: 3, end: 7 },
+        { style: 'bold' as const, start: 8, end: 12 },
+      ],
+    };
+    openBook({ ...BOOK, sections: [section('s1', 'I.', [styled])] });
+    expect((await screen.findByText('dois')).tagName).toBe('EM');
+    expect(screen.getByText('três').tagName).toBe('STRONG');
+    const paragraph = document.querySelector('[data-block="b1"]');
+    expect(paragraph?.textContent).toBe('um dois três');
   });
 
   it('o sumário leva ao capítulo', async () => {
