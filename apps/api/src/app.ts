@@ -1,10 +1,15 @@
+import type { Db } from '@atlas/db';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { secureHeaders } from 'hono/secure-headers';
 
 import { type Auth, CLIENT_IP_HEADER, isAllowed } from './auth.ts';
+import type { FileStore } from './files.ts';
+import { sourceRoutes } from './sources.ts';
 
 interface Deps {
+  db: Db;
+  files: FileStore;
   auth: Auth;
   allowedEmails: ReadonlySet<string>;
   /** Pasta com o build do React. Em dev fica vazia, porque o Vite serve a tela. */
@@ -14,7 +19,7 @@ interface Deps {
 type User = Auth['$Infer']['Session']['user'];
 
 /** Monta as rotas sem abrir porta, para os testes chamarem o app direto. */
-export function createApp({ auth, allowedEmails, webDir }: Deps) {
+export function createApp({ db, files, auth, allowedEmails, webDir }: Deps) {
   const app = new Hono<{ Variables: { user: User } }>();
 
   // O navegador só roda scripts do próprio Atlas, o que limita um XSS.
@@ -60,6 +65,8 @@ export function createApp({ auth, allowedEmails, webDir }: Deps) {
     const { name, email, image } = c.get('user');
     return c.json({ name, email, image });
   });
+
+  app.route('/api/sources', sourceRoutes(db, files));
 
   if (webDir) app.use(serveStatic({ root: webDir }));
 

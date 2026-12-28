@@ -17,6 +17,8 @@ In this milestone, Reading shows highlights and sections read. Notes and Links e
 2. Atlas extracts the text into sections (chapters) and blocks (paragraphs, headings, quotes, footnotes).
 3. The person checks title, author and language, then reads.
 
+**When a shared book becomes private again,** the highlights of other people are hidden, and come back if it is shared again.
+
 Files are untrusted: size limits, no scripts, and no HTML from the book reaches the page. Atlas draws the text from its own blocks.
 
 ## Data
@@ -24,7 +26,7 @@ Files are untrusted: size limits, no scripts, and no HTML from the book reaches 
 | Table | Holds |
 | --- | --- |
 | `sources` | owner, title, author, language, format, original file, status, private or shared |
-| `sections` | chapters in order, with their level |
+| `sections` | chapters in order, with their level and whether the author wrote them (a translator's preface is not) |
 | `blocks` | paragraphs in order, with type, text and printed page if known |
 | `highlights` | person and passage |
 | `section_reads` | person, section and when it was marked as read |
@@ -39,7 +41,7 @@ Files are untrusted: size limits, no scripts, and no HTML from the book reaches 
 ## Order of work
 
 1. ✅ Tables, privacy rules and tests with two users.
-2. Plain text and EPUB: extraction, storage and upload.
+2. ✅ Plain text and EPUB: extraction, storage and upload.
 3. Library and reader, with the interface in English.
 4. Highlights, sections read and return to the same place.
 5. PDF with selectable text, last because it is the least predictable format: page headers, columns and broken words.

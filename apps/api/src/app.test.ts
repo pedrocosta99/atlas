@@ -54,7 +54,12 @@ function appWith({ emails = [INVITED], webDir }: AppOptions) {
     googleClientSecret: 'client-secret',
     allowedEmails,
   });
-  return createApp({ auth, allowedEmails, webDir });
+  // Os testes daqui não enviam arquivos; ver sources.test.ts.
+  const files = {
+    save: () => Promise.reject(new Error('não usado')),
+    delete: () => Promise.reject(new Error('não usado')),
+  };
+  return createApp({ db, files, auth, allowedEmails, webDir });
 }
 type App = ReturnType<typeof appFor>;
 
@@ -149,6 +154,7 @@ it('sem login, qualquer rota de /api responde 401', async () => {
   const app = appFor(INVITED);
   expect((await me(app)).status).toBe(401);
   expect((await app.request('/api/nao-existe')).status).toBe(401);
+  expect((await app.request('/api/sources')).status).toBe(401);
 });
 
 it('quem está na lista entra, mesmo com maiúsculas no e-mail', async () => {

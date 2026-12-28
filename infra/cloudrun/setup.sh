@@ -35,7 +35,7 @@ source "$here/config.sh"
 step 'Ligando os serviços do Google'
 gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
   secretmanager.googleapis.com iam.googleapis.com iamcredentials.googleapis.com \
-  sts.googleapis.com cloudresourcemanager.googleapis.com
+  sts.googleapis.com cloudresourcemanager.googleapis.com storage.googleapis.com
 
 step 'Repositório de imagens (guarda as 5 mais recentes)'
 gcloud artifacts repositories describe "$REPOSITORY" --location="$REGION" >/dev/null 2>&1 ||
@@ -103,6 +103,13 @@ retry gcloud projects add-iam-policy-binding "$PROJECT_ID" --condition=None \
   --member="serviceAccount:$DEPLOYER_SA" --role=roles/run.developer
 retry gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" \
   --member="serviceAccount:$DEPLOYER_SA" --role=roles/iam.serviceAccountUser
+
+step 'Bucket privado para os arquivos dos livros'
+gcloud storage buckets describe "gs://$FILES_BUCKET" >/dev/null 2>&1 ||
+  gcloud storage buckets create "gs://$FILES_BUCKET" --location="$REGION" \
+    --uniform-bucket-level-access --public-access-prevention
+retry gcloud storage buckets add-iam-policy-binding "gs://$FILES_BUCKET" \
+  --member="serviceAccount:$RUNTIME_SA" --role=roles/storage.objectUser
 
 step 'Entrada do GitHub sem chave: só este repositório, só a branch main'
 gcloud iam workload-identity-pools describe github --location=global >/dev/null 2>&1 ||

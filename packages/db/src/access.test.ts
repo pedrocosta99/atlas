@@ -124,6 +124,22 @@ describe('quem vê o quê', () => {
     expect(await seen('bia')).toEqual([0, 0, 0]);
   });
 
+  it('o destaque da convidada some com o livro privado e volta com ele', async () => {
+    const book = await addBook('ana', 'emprestado');
+    await db.insert(highlights).values(highlight('bia', book));
+    const seen = async (visibility: 'private' | 'shared') => {
+      await db
+        .update(sources)
+        .set({ visibility })
+        .where(eq(sources.id, book.sourceId));
+      return db.$count(highlights, accessFor(db, 'bia').readableHighlights());
+    };
+    expect(await seen('shared')).toBe(1);
+    expect(await seen('private')).toBe(0);
+    expect(await seen('shared')).toBe(1);
+    await db.delete(sources).where(eq(sources.id, book.sourceId));
+  });
+
   it.each(['update', 'delete'] as const)(
     'a convidada não pode fazer %s no livro compartilhado',
     async (action) => {

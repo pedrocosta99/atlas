@@ -141,6 +141,8 @@ export const sections = pgTable(
     /** 1 para capítulo, 2 para subcapítulo, e assim por diante. */
     level: integer('level').notNull().default(1),
     title: text('title'),
+    /** Falso para prefácio e notas de tradutor ou editor: não são palavras do autor. */
+    byAuthor: boolean('by_author').notNull().default(true),
   },
   (t) => [
     unique().on(t.sourceId, t.position),

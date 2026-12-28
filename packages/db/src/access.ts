@@ -105,6 +105,12 @@ export function accessFor(db: Db, userId: string) {
     allowed,
     /** O texto segue a permissão do livro a que pertence. */
     readableSections: () => inArray(sections.sourceId, readableSources()),
+    /** Um destaque próprio some se o livro deixa de ser compartilhado, e volta com ele. */
+    readableHighlights: () =>
+      and(
+        allowed('read', 'Highlight'),
+        inArray(highlights.sourceId, readableSources()),
+      ),
     readableBlocks: () => inArray(blocks.sourceId, readableSources()),
   };
 }
