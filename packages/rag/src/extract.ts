@@ -1,4 +1,5 @@
 import { extractEpub } from './epub.ts';
+import { extractPdf } from './pdf.ts';
 import { extractPlainText } from './plain-text.ts';
 import {
   type ExtractedText,
@@ -6,17 +7,22 @@ import {
   UnreadableFileError,
 } from './types.ts';
 
+const EXTRACTORS: Record<
+  TextFormat,
+  (bytes: Uint8Array) => ExtractedText | Promise<ExtractedText>
+> = { epub: extractEpub, text: extractPlainText, pdf: extractPdf };
+
 /**
  * Separa um arquivo em seções e blocos de texto puro.
  * O arquivo não é confiável: qualquer falha vira `UnreadableFileError`.
  */
-export function extractText(
+export async function extractText(
   bytes: Uint8Array,
   format: TextFormat,
-): ExtractedText {
+): Promise<ExtractedText> {
   let text: ExtractedText;
   try {
-    text = format === 'epub' ? extractEpub(bytes) : extractPlainText(bytes);
+    text = await EXTRACTORS[format](bytes);
   } catch (error) {
     if (error instanceof UnreadableFileError) throw error;
     throw new UnreadableFileError('invalid', { cause: error });

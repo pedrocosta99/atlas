@@ -3,7 +3,7 @@ import { RouterProvider } from '@tanstack/react-router';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Block, Book, LibrarySource, Reading } from './api.ts';
+import type { Block, Book, LibrarySource, Reading, Source } from './api.ts';
 import { createQueryClient } from './query-client.ts';
 import { createAppRouter } from './router.tsx';
 
@@ -154,6 +154,7 @@ describe('biblioteca', () => {
       title: FREUD.title,
       author: 'Sigmund Freud',
       language: 'de',
+      visibility: 'private',
     });
   });
 
@@ -188,6 +189,28 @@ describe('biblioteca', () => {
     expect(shelf).toHaveLength(1);
     fireEvent.click(await button('Remove book'));
     expect(await screen.findByText(/Nothing here yet/)).toBeTruthy();
+  });
+
+  it('compartilha um livro, e a lista mostra', async () => {
+    const shelf = [FREUD];
+    open({
+      ...signedIn,
+      '/api/sources': () => Response.json(shelf),
+      'PATCH /api/sources/freud': (init) => {
+        const { visibility } = JSON.parse(init?.body as string) as Source;
+        shelf[0] = { ...FREUD, visibility };
+        return Response.json(shelf[0]);
+      },
+    });
+    fireEvent.click(await button(`Edit details of ${FREUD.title}`));
+    fireEvent.click(await screen.findByLabelText(/^Shared with everyone/));
+    fireEvent.click(await button('Save'));
+    expect(await screen.findByText('Shared')).toBeTruthy();
+
+    // Apagar um livro compartilhado também tira os destaques dos outros.
+    fireEvent.click(await button(`Edit details of ${FREUD.title}`));
+    fireEvent.click(await button('Remove…'));
+    expect(await screen.findByText(/for everyone/)).toBeTruthy();
   });
 
   it('não deixa editar o livro de outra pessoa', async () => {

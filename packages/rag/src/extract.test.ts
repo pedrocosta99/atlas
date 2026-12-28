@@ -41,28 +41,25 @@ function epub({ chapters, toc = '', extra = {}, repeat = 1 }: Book) {
 }
 
 const read = (book: Book) => extractText(epub(book), 'epub');
-const blocksOf = (body: string) =>
-  read({ chapters: [body] }).sections.flatMap((s) => s.blocks);
-const reasonOf = (run: () => unknown) => {
-  try {
-    run();
-  } catch (error) {
-    return (error as UnreadableFileError).reason;
-  }
-  return 'não falhou';
-};
+const blocksOf = async (body: string) =>
+  (await read({ chapters: [body] })).sections.flatMap((s) => s.blocks);
+const reasonOf = (result: Promise<unknown>) =>
+  result.then(
+    () => 'não falhou',
+    (error: UnreadableFileError) => error.reason,
+  );
 
 describe('EPUB', () => {
-  it('lê título, autor e língua', () => {
-    expect(read({ chapters: ['<p>a</p>'] })).toMatchObject({
+  it('lê título, autor e língua', async () => {
+    expect(await read({ chapters: ['<p>a</p>'] })).toMatchObject({
       title: 'O livro & o tempo',
       author: 'Ana',
       language: 'pt',
     });
   });
 
-  it('o sumário define as seções, mesmo várias no mesmo arquivo', () => {
-    const { sections } = read({
+  it('o sumário define as seções, mesmo várias no mesmo arquivo', async () => {
+    const { sections } = await read({
       toc: `<li><a href="0.xhtml#um">Um</a><ol><li><a href="0.xhtml#dois">Dois</a></li></ol></li>
             <li><a href="1.xhtml">Três</a></li>`,
       chapters: [
@@ -80,16 +77,16 @@ describe('EPUB', () => {
     ]);
   });
 
-  it('sem sumário, cada arquivo é uma seção', () => {
-    const { sections } = read({
+  it('sem sumário, cada arquivo é uma seção', async () => {
+    const { sections } = await read({
       chapters: ['<h1>Um</h1><p>a</p>', '<p>b</p>'],
     });
     expect(sections.map((s) => s.title)).toEqual(['Um', null]);
   });
 
-  it('separa os tipos de bloco e junta o que está na mesma linha', () => {
+  it('separa os tipos de bloco e junta o que está na mesma linha', async () => {
     expect(
-      blocksOf(`<h2>Título</h2><p>Um  <em>trieb</em>\n forte.<script>x()</script></p>
+      await blocksOf(`<h2>Título</h2><p>Um  <em>trieb</em>\n forte.<script>x()</script></p>
         <blockquote><p>verso um<br/>verso dois</p></blockquote>
         <div class="footnote"><p>nota</p></div><p>fim</p>`),
     ).toMatchObject([
@@ -102,23 +99,23 @@ describe('EPUB', () => {
   });
 
   /** Só o que está em cada estilo, para ler o teste sem contar letras. */
-  const styled = (book: Book) =>
-    read(book)
-      .sections.flatMap((s) => s.blocks)
+  const styled = async (book: Book) =>
+    (await read(book)).sections
+      .flatMap((s) => s.blocks)
       .map(({ text, styles }) =>
         styles.map((s) => [s.style, text.slice(s.start, s.end)]),
       );
 
-  it('guarda o itálico e o negrito sem mudar o texto', () => {
+  it('guarda o itálico e o negrito sem mudar o texto', async () => {
     const body = `<p>  O <i> trieb </i>\n <b>não\u00ad  é <em>só</em></b> instinto<i> </i>.</p>
       <p><i>linha um<br/>linha dois</i></p><i><p>tudo</p></i><p>nada</p>`;
-    expect(blocksOf(body).map((b) => b.text)).toEqual([
+    expect((await blocksOf(body)).map((b) => b.text)).toEqual([
       'O trieb não é só instinto .',
       'linha um\nlinha dois',
       'tudo',
       'nada',
     ]);
-    expect(styled({ chapters: [body] })).toEqual([
+    expect(await styled({ chapters: [body] })).toEqual([
       [
         ['italic', 'trieb'],
         ['bold', 'não é só'],
@@ -130,7 +127,7 @@ describe('EPUB', () => {
     ]);
   });
 
-  it('entende a ênfase que está só no CSS', () => {
+  it('entende a ênfase que está só no CSS', async () => {
     const css = `/* x */ .T6 { font-style: italic } p.x, span.forte{FONT-WEIGHT:700}
       @media all { .gesperrt { letter-spacing: 0.2em; } }
       em.gesperrt { font-style: normal } .leve { letter-spacing: 0.02em }
@@ -140,7 +137,7 @@ describe('EPUB', () => {
       <span class="leve">cinco</span> <span class="longe">seis</span>
       <span style="font-style: italic">sete</span></p>`;
     expect(
-      styled({ chapters: [body], extra: { 'OPS/a.css': strToU8(css) } }),
+      await styled({ chapters: [body], extra: { 'OPS/a.css': strToU8(css) } }),
     ).toEqual([
       [
         ['italic', 'um'],
@@ -151,13 +148,14 @@ describe('EPUB', () => {
     ]);
   });
 
-  it('um parágrafo com estilos demais fica sem nenhum', () => {
+  it('um parágrafo com estilos demais fica sem nenhum', async () => {
     const body = `<p>${'<i>a</i>b'.repeat(1001)}</p>`;
-    expect(styled({ chapters: [body] })).toEqual([[]]);
+    expect(await styled({ chapters: [body] })).toEqual([[]]);
   });
 
-  it('guarda a página onde o bloco começa e tira o número do texto', () => {
-    const blocks = blocksOf(`<p>antes</p><span id="page012">[pg 012]</span>
+  it('guarda a página onde o bloco começa e tira o número do texto', async () => {
+    const blocks =
+      await blocksOf(`<p>antes</p><span id="page012">[pg 012]</span>
       <p>doze<span epub:type="pagebreak" title="13"></span> e treze</p>
       <p><a id="Page_xiv"></a>catorze</p>`);
     expect(blocks.map((b) => [b.text, b.page])).toEqual([
@@ -167,20 +165,22 @@ describe('EPUB', () => {
     ]);
   });
 
-  it('lê uma vez só um capítulo repetido na ordem de leitura', () => {
+  it('lê uma vez só um capítulo repetido na ordem de leitura', async () => {
     const book = { chapters: ['<p>a</p>'], repeat: 3 };
-    expect(read(book).sections.flatMap((s) => s.blocks)).toHaveLength(1);
+    expect((await read(book)).sections.flatMap((s) => s.blocks)).toHaveLength(
+      1,
+    );
   });
 
-  it('ignora uma marca de página perdida num texto longo', () => {
-    const blocks = blocksOf(
+  it('ignora uma marca de página perdida num texto longo', async () => {
+    const blocks = await blocksOf(
       `<p><a id="Page40"></a>a</p><p>${'b '.repeat(6000)}</p>`,
     );
     expect(blocks.map((b) => b.page)).toEqual([null, null]);
   });
 
-  it('separa o prefácio do tradutor, mas não o do autor', () => {
-    const { sections } = read({
+  it('separa o prefácio do tradutor, mas não o do autor', async () => {
+    const { sections } = await read({
       toc: `<li><a href="0.xhtml">Translator's Preface</a><ol><li><a href="1.xhtml">I</a></li></ol></li>
             <li><a href="2.xhtml">Preface</a></li>`,
       chapters: ['<p>a</p>', '<p>b</p>', '<p>c</p>'],
@@ -219,16 +219,17 @@ describe('EPUB', () => {
       () => epub({ chapters: ['<div>'.repeat(200_000)] }),
       'invalid',
     ],
-  ])('recusa: %s', (_, bytes, reason) => {
-    expect(reasonOf(() => extractText(bytes(), 'epub'))).toBe(reason);
+  ])('recusa: %s', async (_, bytes, reason) => {
+    expect(await reasonOf(extractText(bytes(), 'epub'))).toBe(reason);
   });
 });
 
 describe('texto puro', () => {
-  const plain = (text: string) => extractText(strToU8(text), 'text').sections;
+  const plain = async (text: string) =>
+    (await extractText(strToU8(text), 'text')).sections;
 
-  it('separa parágrafos e capítulos', () => {
-    const sections = plain(
+  it('separa parágrafos e capítulos', async () => {
+    const sections = await plain(
       'início\r\n\r\nChapter 1\r\n\r\numa\r\nlinha\n\nfim',
     );
     expect(sections.map((s) => [s.title, s.blocks.map((b) => b.text)])).toEqual(
@@ -239,22 +240,22 @@ describe('texto puro', () => {
     );
   });
 
-  it('tira o aviso do Project Gutenberg', () => {
-    const [section] = plain(
+  it('tira o aviso do Project Gutenberg', async () => {
+    const [section] = await plain(
       'aviso\n\n*** START OF THE BOOK ***\n\ntexto\n\n*** END OF THE BOOK ***\n\nlicença',
     );
     expect(section?.blocks.map((b) => b.text)).toEqual(['texto']);
   });
 
-  it('lê arquivos antigos do Windows', () => {
-    const { sections } = extractText(
+  it('lê arquivos antigos do Windows', async () => {
+    const { sections } = await extractText(
       Uint8Array.from([112, 117, 108, 115, 227, 111]),
       'text',
     );
     expect(sections[0]?.blocks[0]?.text).toBe('pulsão');
   });
 
-  it('recusa um arquivo vazio', () => {
-    expect(reasonOf(() => plain(' \n\n '))).toBe('empty');
+  it('recusa um arquivo vazio', async () => {
+    expect(await reasonOf(plain(' \n\n '))).toBe('empty');
   });
 });

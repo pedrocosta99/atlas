@@ -54,7 +54,10 @@ export interface Reading {
   blockId: string | null;
 }
 
-export type SourceDetails = Pick<Source, 'title' | 'author' | 'language'>;
+export type SourceDetails = Pick<
+  Source,
+  'title' | 'author' | 'language' | 'visibility'
+>;
 
 /** `code` é o motivo que a API informou, como "too_large". */
 export class ApiError extends Error {
@@ -102,6 +105,7 @@ export const updateSource = (id: string, details: SourceDetails) =>
       title: details.title,
       author: details.author ?? '',
       language: details.language ?? '',
+      visibility: details.visibility,
     }),
   );
 

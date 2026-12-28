@@ -48,8 +48,8 @@ export function Library() {
           </div>
         ) : library.data.length === 0 ? (
           <p className="empty">
-            Nothing here yet. Add an EPUB or a plain text file, and Atlas will
-            split it into chapters you can read.
+            Nothing here yet. Add an EPUB, a PDF or a plain text file, and Atlas
+            will split it into chapters you can read.
           </p>
         ) : (
           <ul className="shelf">
@@ -70,10 +70,11 @@ export function Library() {
 }
 
 const PROBLEMS: Record<string, string> = {
-  unsupported_format: 'Atlas reads EPUB and plain text (.txt) for now.',
-  too_large: 'The file is over the 20 MB limit.',
+  unsupported_format: 'Atlas reads EPUB, PDF and plain text (.txt) files.',
+  too_large: 'This file is too large for Atlas. The limit is 20 MB.',
   protected: 'This book is copy-protected, so Atlas can’t open it.',
-  empty: 'There is no text in this file.',
+  empty:
+    'There is no text in this file. If it’s a scanned PDF, Atlas can’t read it yet.',
   invalid: 'The file looks damaged. Try downloading it again.',
 };
 
@@ -120,7 +121,7 @@ function AddBooks({ onAdded }: { onAdded: (id: string | null) => void }) {
         {upload.isPending ? 'Adding…' : 'Add books'}
         <input
           type="file"
-          accept=".epub,.txt"
+          accept=".epub,.txt,.pdf"
           multiple
           disabled={upload.isPending}
           onChange={choose}
@@ -154,6 +155,9 @@ function Entry({ source, onEdit }: EntryProps) {
       </Link>
       <span className="facts">
         <span>{source.language && languageName(source.language)}</span>
+        {source.visibility === 'shared' && (
+          <span>{source.mine ? 'Shared' : 'Shared with you'}</span>
+        )}
         {source.progress !== null && (
           <span>
             <span className="visually-hidden">Reading progress: </span>
@@ -187,6 +191,7 @@ function Details({ source, onClose }: { source: Source; onClose: () => void }) {
         title: field(form, 'title'),
         author: field(form, 'author'),
         language: field(form, 'language'),
+        visibility: form.has('shared') ? 'shared' : 'private',
       }),
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: ['book', source.id] });
@@ -243,6 +248,20 @@ function Details({ source, onClose }: { source: Source; onClose: () => void }) {
           ))}
         </select>
       </label>
+      <div>
+        <label className="check">
+          <input
+            type="checkbox"
+            name="shared"
+            defaultChecked={source.visibility === 'shared'}
+          />
+          Shared with everyone invited to Atlas
+        </label>
+        <p className="hint">
+          They can read the book. Your highlights and progress stay private.
+          Share only what you have the right to share.
+        </p>
+      </div>
       {(save.isError || remove.isError) && (
         <p role="alert">
           {save.isError
@@ -253,7 +272,11 @@ function Details({ source, onClose }: { source: Source; onClose: () => void }) {
       )}
       {removing ? (
         <div className="actions">
-          <p>Remove this book, with its file and highlights?</p>
+          <p>
+            {source.visibility === 'shared'
+              ? 'Remove this book for everyone, with its file and all their highlights?'
+              : 'Remove this book, with its file and highlights?'}
+          </p>
           <button
             type="button"
             className="danger"

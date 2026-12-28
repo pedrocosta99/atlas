@@ -84,7 +84,7 @@ export function sourceRoutes(db: Db, files: FileStore) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       let text: ExtractedText;
       try {
-        text = extractText(bytes, format);
+        text = await extractText(bytes, format);
       } catch (error) {
         if (!(error instanceof UnreadableFileError)) throw error;
         return c.json({ error: error.reason }, 422);
@@ -264,6 +264,7 @@ export function sourceRoutes(db: Db, files: FileStore) {
 function formatOf(name: string): TextFormat | undefined {
   if (/\.epub$/i.test(name)) return 'epub';
   if (/\.txt$/i.test(name)) return 'text';
+  if (/\.pdf$/i.test(name)) return 'pdf';
   return undefined;
 }
 
@@ -286,9 +287,10 @@ interface Changes {
   title?: string;
   author?: string | null;
   language?: string | null;
+  visibility?: 'private' | 'shared';
 }
 
-/** Aceita só os três campos conhecidos. Devolve `undefined` se algum valor não servir. */
+/** Aceita só os campos conhecidos. Devolve `undefined` se algum valor não servir. */
 function readChanges(body: unknown): Changes | undefined {
   if (typeof body !== 'object' || body === null) return undefined;
   const changes: Changes = {};
@@ -299,7 +301,10 @@ function readChanges(body: unknown): Changes | undefined {
     const text = value.trim();
     if (name === 'title' && text) changes.title = text;
     else if (name === 'author') changes.author = text || null;
-    else if (name === 'language') {
+    else if (name === 'visibility') {
+      if (text !== 'private' && text !== 'shared') return undefined;
+      changes.visibility = text;
+    } else if (name === 'language') {
       changes.language = canonicalLanguage(text);
       if (text && !changes.language) return undefined;
     } else return undefined;

@@ -97,7 +97,7 @@ it('aceita um livro com mais parágrafos do que cabe em um comando', async () =>
 }, 20_000);
 
 it.each<[string, Content, string, number, string]>([
-  ['formato desconhecido', 'x', 'livro.pdf', 415, 'unsupported_format'],
+  ['formato desconhecido', 'x', 'livro.docx', 415, 'unsupported_format'],
   ['EPUB quebrado', 'x', 'livro.epub', 422, 'invalid'],
   ['arquivo vazio', '', 'livro.txt', 422, 'empty'],
   [
@@ -166,6 +166,23 @@ it('entrega o livro inteiro, em ordem, só a quem pode ler', async () => {
     mine: false,
     sections: [{ title: 'Chapter 1' }],
   });
+});
+
+it('guarda o PDF original inteiro, junto com o texto', async () => {
+  const text =
+    'BT /F1 10 Tf 40 300 Td (um texto com mais de vinte letras) Tj ET';
+  const pdf = strToU8(`%PDF-1.4
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Count 1/Kids[4 0 R]>>endobj
+3 0 obj<</Type/Font/Subtype/Type1/BaseFont/Courier>>endobj
+4 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]/Resources<</Font<</F1 3 0 R>>>>/Contents 5 0 R>>endobj
+5 0 obj<</Length ${text.length}>>stream\n${text}\nendstream endobj
+trailer<</Root 1 0 R>>`);
+  const size = pdf.length;
+  const res = await upload('ana', pdf, 'livro.PDF');
+  expect(await res.json()).toMatchObject({ title: 'livro', format: 'pdf' });
+  expect([...stored.values()].map((bytes) => bytes.length)).toEqual([size]);
+  expect(await db.$count(blocks)).toBe(1);
 });
 
 it('o itálico de um EPUB chega até quem lê', async () => {
@@ -246,12 +263,31 @@ it.each([
   { title: 1 },
   { language: '??' },
   { ownerId: 'bia' },
-  { visibility: 'shared' },
+  { visibility: 'public' },
   {},
   null,
 ])('recusa a mudança %j', async (body) => {
   const id = await uploaded();
   expect((await send('ana', 'PATCH', `/${id}`, body)).status).toBe(400);
+});
+
+it('compartilha um livro e volta a deixá-lo privado', async () => {
+  const id = await uploaded();
+  const change = async (who: string, visibility: string) =>
+    (await send(who, 'PATCH', `/${id}`, { visibility })).status;
+
+  expect(await change('bia', 'shared')).toBe(404);
+  expect(await library('bia')).toEqual([]);
+
+  expect(await change('ana', 'shared')).toBe(200);
+  expect(await library('bia')).toMatchObject([
+    { title: 'Freud', visibility: 'shared', mine: false },
+  ]);
+  expect(await change('bia', 'private')).toBe(404);
+
+  expect(await change('ana', 'private')).toBe(200);
+  expect(await library('bia')).toEqual([]);
+  expect((await as('bia').request(`/${id}`)).status).toBe(404);
 });
 
 it('apaga o livro, o texto e o arquivo', async () => {
