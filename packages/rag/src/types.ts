@@ -1,4 +1,4 @@
-export type TextFormat = 'epub' | 'text';
+export type TextFormat = 'epub' | 'text' | 'pdf';
 
 /** Um pedaço do texto em itálico ou negrito: de `start` até `end`, sem incluir o último. */
 export interface TextStyle {

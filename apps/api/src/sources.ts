@@ -84,7 +84,7 @@ export function sourceRoutes(db: Db, files: FileStore) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       let text: ExtractedText;
       try {
-        text = extractText(bytes, format);
+        text = await extractText(bytes, format);
       } catch (error) {
         if (!(error instanceof UnreadableFileError)) throw error;
         return c.json({ error: error.reason }, 422);
@@ -264,6 +264,7 @@ export function sourceRoutes(db: Db, files: FileStore) {
 function formatOf(name: string): TextFormat | undefined {
   if (/\.epub$/i.test(name)) return 'epub';
   if (/\.txt$/i.test(name)) return 'text';
+  if (/\.pdf$/i.test(name)) return 'pdf';
   return undefined;
 }
 

@@ -48,8 +48,8 @@ export function Library() {
           </div>
         ) : library.data.length === 0 ? (
           <p className="empty">
-            Nothing here yet. Add an EPUB or a plain text file, and Atlas will
-            split it into chapters you can read.
+            Nothing here yet. Add an EPUB, a PDF or a plain text file, and Atlas
+            will split it into chapters you can read.
           </p>
         ) : (
           <ul className="shelf">
@@ -70,10 +70,11 @@ export function Library() {
 }
 
 const PROBLEMS: Record<string, string> = {
-  unsupported_format: 'Atlas reads EPUB and plain text (.txt) for now.',
-  too_large: 'The file is over the 20 MB limit.',
+  unsupported_format: 'Atlas reads EPUB, PDF and plain text (.txt) files.',
+  too_large: 'This file is too large for Atlas. The limit is 20 MB.',
   protected: 'This book is copy-protected, so Atlas can’t open it.',
-  empty: 'There is no text in this file.',
+  empty:
+    'There is no text in this file. If it’s a scanned PDF, Atlas can’t read it yet.',
   invalid: 'The file looks damaged. Try downloading it again.',
 };
 
@@ -120,7 +121,7 @@ function AddBooks({ onAdded }: { onAdded: (id: string | null) => void }) {
         {upload.isPending ? 'Adding…' : 'Add books'}
         <input
           type="file"
-          accept=".epub,.txt"
+          accept=".epub,.txt,.pdf"
           multiple
           disabled={upload.isPending}
           onChange={choose}

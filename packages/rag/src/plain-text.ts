@@ -1,9 +1,9 @@
 import { cleanText, isByAuthor } from './clean.ts';
 import type { ExtractedSection, ExtractedText } from './types.ts';
 
-const HEADING =
+export const HEADING =
   /^(chapter|book|part|section|essay|lecture|preface|introduction|kapitel|buch|teil|vorwort|einleitung|chapitre|livre|partie|préface|capítulo|livro|parte|prefácio|introdução)\b.{0,80}$/i;
-const NUMERAL = /^[IVXLC]+\.?$/;
+export const NUMERAL = /^[IVXLC]+\.?$/;
 
 /** Texto puro não diz o que é título: linhas curtas e típicas de capítulo abrem uma seção. */
 export function extractPlainText(bytes: Uint8Array): ExtractedText {
