@@ -196,8 +196,8 @@ Construir:
 - [x] `infra/docker-compose.yml` com a imagem `pgvector/pgvector` e Drizzle com a primeira migration.
 - [x] Hono com `/health` e login com Better Auth + Google OAuth e allowlist de e-mails (ADR 0002).
 - [x] React com tela de login, servido pelo próprio Hono em produção.
-- [ ] Dockerfile multi-stage e deploy no Cloud Run com `min-instances=0`.
-- [ ] GitHub Actions: lint e testes no PR, deploy no merge para `main` (Workload Identity Federation, sem chave JSON).
+- [x] Dockerfile multi-stage e deploy no Cloud Run com `min-instances=0`.
+- [x] GitHub Actions: lint e testes no PR, deploy no merge para `main` (Workload Identity Federation, sem chave JSON).
 - [ ] Orçamento e alertas da seção 2.
 
 Prática treinada: entrega contínua desde o dia 1.
