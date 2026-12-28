@@ -2,7 +2,7 @@
 
 Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o histórico fica em `LOG.md`.
 
-**Última sessão:** 2026-12-24
+**Última sessão:** 2026-12-28
 **Marco:** 0 · Fundação no ar (em andamento)
 **Branch:** `main` em `github.com/pedrocosta99/atlas` (público)
 
@@ -17,7 +17,8 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 - Tela de login em `apps/web` (branch `claude/web-login`), sem cuidado visual por enquanto. Em dev, o Vite fica na 8080 e repassa `/api` para a API na 8081; em produção, a API serve o build pela variável `WEB_DIR`, com uma CSP que só aceita scripts do próprio Atlas.
 - `Dockerfile` multi-stage na mesma branch: bundle da API com esbuild, imagem final distroless sem shell e sem administrador. O usuário construiu e rodou a imagem no computador. O job `image` do CI constrói e testa a imagem em todo PR.
 - Para o deploy: decidir onde rodam as migrations (a imagem não tem o Drizzle Kit) e configurar no Better Auth o cabeçalho de IP do Cloud Run, senão o limite de tentativas de login vale para todos juntos.
-- Conversa pendente, sem pressa: design e lista geral de features do Atlas (pedido do usuário em 2026-12-24).
+- Produto definido em 2026-12-28: ver [product.md](product.md), [GLOSSARY.md](../GLOSSARY.md) e [ADR 0004](adr/0004-ligacoes-antes-do-chat.md). Os marcos do guide foram reordenados. Branch `claude/product-vision`, aguardando a aprovação do usuário.
+- Neon criado (2026-12-25): Postgres 18, Ohio, pgvector 0.8.7 disponível, ainda sem as migrations. O Neon Auth foi desligado; as tabelas vazias dele ficaram no schema `neon_auth`. O usuário vai trocar o e-mail da conta antes do deploy, talvez recriando o projeto.
 - Login com Better Auth + Google: testes automáticos com um Google falso, e o usuário entrou com o Google de verdade no computador. Credenciais do cliente `atlas-local` já estão no `.env` do computador.
   - A allowlist é conferida ao criar a conta, a cada login e a cada requisição em `/api`. Rotas novas em `/api` já nascem exigindo login.
   - Os tokens do Google não são guardados.
@@ -27,7 +28,7 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 - **Um projeto GCP de dev agora**, prod replicado depois por scripts `gcloud` parametrizados por `PROJECT_ID`/`REGION` em `infra/cloudrun/`. OpenTofu só quando o prod entrar. Ver [ADR 0001](adr/0001-um-projeto-gcp-dev-replicavel.md).
 - **Nomes:** repositório e pasta `atlas`; recursos `atlas-*` (`atlas-api`, `atlas-worker`, projeto Neon `atlas-dev`, Langfuse `atlas`). Prod futuro: `atlas-prd-…`.
 - **Região:** `us-central1` no GCP (a mais barata, com free tier do Cloud Storage); Neon em `aws-us-east-2`. Latência não importa.
-- **Auth:** Better Auth + Google OAuth + allowlist em `AUTH_ALLOWED_EMAILS` (Secret Manager). Consentimento *External*, *In production*, escopos básicos. Allowlist vira tabela no Marco 3. Ver [ADR 0002](adr/0002-auth-google-oauth-allowlist.md).
+- **Auth:** Better Auth + Google OAuth + allowlist em `AUTH_ALLOWED_EMAILS` (Secret Manager). Consentimento *External*, *In production*, escopos básicos. Allowlist vira tabela no Marco 3 (primeiros convidados). Ver [ADR 0002](adr/0002-auth-google-oauth-allowlist.md).
 - **Orçamento:** US$ 20/mês filtrado pelos projetos do Atlas. Como a conta de faturamento é em BRL, ficou R$ 110. Ao criar o prod, adicione-o ao filtro.
 - **Chave do Gemini:** em um projeto separado, sem faturamento, só para o free tier. Assim o pior caso é um 429, não uma cobrança. Só documentos públicos ou fictícios. A chave antiga, do `atlas-dev-qhc7`, foi apagada pelo usuário. Falta confirmar que a nova existe no projeto separado.
 - **Limite da Anthropic:** US$ 10/mês. O usuário vai aplicar depois; lembrar antes de criar a `ANTHROPIC_API_KEY`.
