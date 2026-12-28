@@ -25,7 +25,7 @@ Estado: ✅ funcionando · ⚠️ instalado ou criado, mas não testado · ❌ f
 | GCP projeto `atlas-dev-qhc7` | ⚠️ | config `gcloud` `atlas-dev` | Orçamento "Atlas (todos os ambientes)" R$ 110 (~US$ 20), alertas 50/90/100% | Billing > Reports |
 | Gemini API (AI Studio) | ❌ | `.env` local + Secret Manager | Free tier, em projeto separado sem faturamento (só 429) | AI Studio > Usage |
 | Anthropic Console | ❌ | `.env` local + Secret Manager | Limite mensal de US$ 10 | Console > Usage |
-| Neon (`atlas`, branches `dev` e `main`) | ❌ | `.env` local + Secret Manager | Free: 1 GB, 100 CU-h | Neon > Usage |
+| Neon (projeto `Atlas-dev`, branch `production`) | ⚠️ | `.env` local + Secret Manager | Free: 1 GB, 100 CU-h | Neon > Usage |
 | Langfuse Cloud Hobby | ❌ | `.env` local + Secret Manager | 50 mil unidades por mês | Langfuse > Usage |
 | PostHog | ❌ | `.env` local | Free tier | PostHog > Billing |
 | GitHub repo `pedrocosta99/atlas` (público) | ✅ | gh keyring; deploy via WIF (sem chave) | Actions grátis em repo público | Settings > Billing |
@@ -34,11 +34,11 @@ Estado: ✅ funcionando · ⚠️ instalado ou criado, mas não testado · ❌ f
 
 | MCP | Estado | Para que | Nota |
 | --- | --- | --- | --- |
-| Neon MCP | 🔍 | Criar branches do banco e rodar SQL pelo Claude | Útil no marco 2 (branches para experimentos) |
+| Neon MCP (conector do claude.ai) | ✅ | Criar branches do banco e rodar SQL pelo Claude | Útil no marco 2 (branches para experimentos) |
 | GitHub MCP | 🔍 | PRs, issues, Actions | O `gh` CLI talvez já baste |
 | Langfuse MCP | 🔍 | Ler traces e prompts na triagem semanal | Útil a partir do marco 2 (rotina da seção 6) |
 | Playwright MCP | 🔍 | Testar a UI no navegador | Alternativa à skill `webapp-testing` |
-| Atlas MCP (o seu) | ❌ | Expor `buscarDocs` | Você constrói isso no marco 5 |
+| Atlas MCP (o seu) | ❌ | Expor `buscarDocs` | Você constrói isso no marco 6 |
 
 Ao adicionar um MCP, registre aqui o escopo (`claude mcp add --scope project` fica no `.mcp.json` do repositório) e quais permissões ele tem.
 

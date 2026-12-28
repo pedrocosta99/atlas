@@ -6,7 +6,7 @@ Legenda: 🎓 aprender (você faz, Claude explica e revisa) · 🔨 construir (C
 
 **Marco atual:** 0 · Fundação no ar
 
-1. 🔨 Deploy no Cloud Run com scripts parametrizados (ADR 0001): vincular o faturamento, criar o banco no Neon, segredos no Secret Manager e deploy pelo GitHub com WIF. 🧰 `security-review`
+1. 🔨 Primeiro deploy: rodar `infra/cloudrun/setup.sh` no computador (passos em `infra/cloudrun/README.md`) e depois fazer o merge da branch na `main`. 🧰 `security-review`
 2. 🎓 Tetos de custo: criar a chave do Gemini num projeto separado sem faturamento (a antiga já foi apagada) e pôr o limite de US$ 10/mês no Anthropic Console, antes de criar a `ANTHROPIC_API_KEY`.
 
-Depois disso: design e lista de features, antes da tela de chat do Marco 1.
+Depois disso: Marco 1, ler textos no Atlas (ver `product.md` e o guide). Enquanto isso, você já pode escolher os 5 a 10 primeiros textos.

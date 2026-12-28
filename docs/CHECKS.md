@@ -27,13 +27,12 @@ Estado: ✅ passou · ❌ falhou · ⏳ ainda não se aplica
 | M0.5 | CI bloqueia PR quebrado | PR de teste com um teste falhando | check vermelho, merge bloqueado | ➖ dispensado pelo usuário em 2026-12-24: o CI avisa, sem bloquear |
 | M0.6 | Deploy sem chave JSON | `gcloud iam service-accounts keys list --iam-account=<deployer>` | só chaves gerenciadas pelo Google | ⏳ |
 
-## Marco 1 · Primeira chamada de LLM
+## Marco 1 · Ler textos no Atlas
 
 | # | Check | Como verificar | Esperado | Última vez |
 | --- | --- | --- | --- | --- |
-| M1.1 | Chat em stream no ar | manual: mandar mensagem em `$ATLAS_URL` | resposta aparece token a token | ⏳ |
-| M1.2 | Trace de toda mensagem | Langfuse > Traces, última mensagem | trace com `userId` e versão do prompt | ⏳ |
-| M1.3 | Uso gravado | `psql $DATABASE_URL -c "select count(*) from usage where created_at > now() - interval '1 day'"` | > 0 | ⏳ |
-| M1.4 | 💸 Eval roda | `pnpm eval` | suíte passa, com relatório | ⏳ |
+| M1.1 | Leitura guarda o lugar | manual: ler, destacar, fechar e reabrir | mesmo ponto, destaques no lugar | ⏳ |
+| M1.2 | Tudo nasce privado | teste automático com dois usuários | um não vê os itens do outro | ⏳ |
+| M1.3 | Trecho tem endereço estável | teste automático: reabrir um trecho salvo de EPUB, texto e PDF | o mesmo texto | ⏳ |
 
 <!-- Adicione as seções dos marcos 2 a 8 ao começar cada um, a partir do "Pronto quando" do guide. -->

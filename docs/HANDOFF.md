@@ -2,7 +2,7 @@
 
 Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o histórico fica em `LOG.md`.
 
-**Última sessão:** 2026-12-24
+**Última sessão:** 2026-12-28
 **Marco:** 0 · Fundação no ar (em andamento)
 **Branch:** `main` em `github.com/pedrocosta99/atlas` (público)
 
@@ -16,8 +16,10 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 - API em Hono com `/health` na `main` (PR #3). O `/health` não consulta o banco, para não acordar o Neon.
 - Tela de login em `apps/web` (branch `claude/web-login`), sem cuidado visual por enquanto. Em dev, o Vite fica na 8080 e repassa `/api` para a API na 8081; em produção, a API serve o build pela variável `WEB_DIR`, com uma CSP que só aceita scripts do próprio Atlas.
 - `Dockerfile` multi-stage na mesma branch: bundle da API com esbuild, imagem final distroless sem shell e sem administrador. O usuário construiu e rodou a imagem no computador. O job `image` do CI constrói e testa a imagem em todo PR.
-- Para o deploy: decidir onde rodam as migrations (a imagem não tem o Drizzle Kit) e configurar no Better Auth o cabeçalho de IP do Cloud Run, senão o limite de tentativas de login vale para todos juntos.
-- Conversa pendente, sem pressa: design e lista geral de features do Atlas (pedido do usuário em 2026-12-24).
+- Deploy escrito em 2026-12-28, ainda não executado de verdade: `infra/cloudrun/setup.sh` (uma vez, no computador do usuário) e o job `deploy` do CI (a cada merge na `main`, só depois do setup). As migrations rodam no job, antes de publicar. O setup foi ensaiado com um `gcloud` falso. Passos em [infra/cloudrun/README.md](../infra/cloudrun/README.md).
+- O limite de tentativas de login usa o endereço escrito pelo Cloud Run (`app.ts`), e a API não cai mais quando o Neon fecha conexões paradas.
+- Produto definido em 2026-12-28: ver [product.md](product.md), [GLOSSARY.md](../GLOSSARY.md) e [ADR 0004](adr/0004-ligacoes-antes-do-chat.md). Os marcos do guide foram reordenados. Branch `claude/product-vision`, aguardando a aprovação do usuário.
+- Neon criado (2026-12-25): Postgres 18, Ohio, pgvector 0.8.7 disponível, ainda sem as migrations. O Neon Auth foi desligado; as tabelas vazias dele ficaram no schema `neon_auth`. O usuário considera o e-mail da conta resolvido (2026-12-28).
 - Login com Better Auth + Google: testes automáticos com um Google falso, e o usuário entrou com o Google de verdade no computador. Credenciais do cliente `atlas-local` já estão no `.env` do computador.
   - A allowlist é conferida ao criar a conta, a cada login e a cada requisição em `/api`. Rotas novas em `/api` já nascem exigindo login.
   - Os tokens do Google não são guardados.
@@ -27,7 +29,7 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 - **Um projeto GCP de dev agora**, prod replicado depois por scripts `gcloud` parametrizados por `PROJECT_ID`/`REGION` em `infra/cloudrun/`. OpenTofu só quando o prod entrar. Ver [ADR 0001](adr/0001-um-projeto-gcp-dev-replicavel.md).
 - **Nomes:** repositório e pasta `atlas`; recursos `atlas-*` (`atlas-api`, `atlas-worker`, projeto Neon `atlas-dev`, Langfuse `atlas`). Prod futuro: `atlas-prd-…`.
 - **Região:** `us-central1` no GCP (a mais barata, com free tier do Cloud Storage); Neon em `aws-us-east-2`. Latência não importa.
-- **Auth:** Better Auth + Google OAuth + allowlist em `AUTH_ALLOWED_EMAILS` (Secret Manager). Consentimento *External*, *In production*, escopos básicos. Allowlist vira tabela no Marco 3. Ver [ADR 0002](adr/0002-auth-google-oauth-allowlist.md).
+- **Auth:** Better Auth + Google OAuth + allowlist em `AUTH_ALLOWED_EMAILS` (Secret Manager). Consentimento *External*, *In production*, escopos básicos. Allowlist vira tabela no Marco 3 (primeiros convidados). Ver [ADR 0002](adr/0002-auth-google-oauth-allowlist.md).
 - **Orçamento:** US$ 20/mês filtrado pelos projetos do Atlas. Como a conta de faturamento é em BRL, ficou R$ 110. Ao criar o prod, adicione-o ao filtro.
 - **Chave do Gemini:** em um projeto separado, sem faturamento, só para o free tier. Assim o pior caso é um 429, não uma cobrança. Só documentos públicos ou fictícios. A chave antiga, do `atlas-dev-qhc7`, foi apagada pelo usuário. Falta confirmar que a nova existe no projeto separado.
 - **Limite da Anthropic:** US$ 10/mês. O usuário vai aplicar depois; lembrar antes de criar a `ANTHROPIC_API_KEY`.
@@ -43,6 +45,6 @@ Estado no fim da última sessão. **Sobrescrito** a cada `/session-end`: o hist�
 
 ## Quebrado / atenção
 - O `ant` CLI não está instalado.
-- O `atlas-dev-qhc7` precisa de uma conta de faturamento antes do deploy no Cloud Run. Ao vincular, confira se o orçamento (G3) ainda inclui o projeto.
+- O usuário disse que o `atlas-dev-qhc7` está no free trial do Google Cloud (2026-12-28); o setup confere o faturamento. Confira se o orçamento (G3) inclui o projeto. Quando o trial acaba, o Google desliga os serviços se a conta não for ativada.
 - Os alertas do orçamento não cortam o gasto: os tetos reais são `max-instances=2` no Cloud Run e os limites de gasto do Gemini e da Anthropic.
 - Para as skills do projeto aparecerem como comandos, abra o Claude Code em `~/dev/atlas`.

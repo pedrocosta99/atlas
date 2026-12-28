@@ -6,12 +6,16 @@ import type { AuthConfig } from './config.ts';
 
 export type Auth = ReturnType<typeof createAuth>;
 
+/** Preenchido pela API em `app.ts`, nunca aceito de fora. */
+export const CLIENT_IP_HEADER = 'x-atlas-client-ip';
+
 export function createAuth(db: Db, config: AuthConfig) {
   return betterAuth({
     appName: 'Atlas',
     baseURL: config.baseUrl,
     secret: config.secret,
     telemetry: { enabled: false },
+    advanced: { ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
     database: drizzleAdapter(db, { provider: 'pg', schema, usePlural: true }),
     socialProviders: {
       google: {

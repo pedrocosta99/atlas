@@ -20,7 +20,7 @@ Quais skills usar no Atlas, em que marco e o que cada uma ensina. O objetivo é 
 | `tdd` | mattpocock | Evals são testes: o mesmo hábito de escrever o teste antes |
 | `claude-api` | built-in | Preços, caching, tools, batch e modelos atualizados. Nunca confie em memória para isso |
 | `code-review` + `security-review` | built-in | Você é dono do código que o agente escreve |
-| `mcp-builder` | anthropics/skills | O marco 5 inteiro |
+| `mcp-builder` | anthropics/skills | O servidor MCP do marco 6 |
 | `skill-creator` | built-in | Transformar o seu fluxo em skills testadas com evals. É a mesma disciplina de eval do Atlas, aplicada ao agente |
 
 ## Mapa por marco
@@ -30,13 +30,13 @@ Na coluna Leitura, só a `ci-cd-and-automation` está instalada; as outras são 
 | Marco | Skills | Leitura (Addy, `addyosmani/agent-skills`) | Exercício didático |
 | --- | --- | --- | --- |
 | 0 · Fundação | `grill-with-docs`, `to-spec`/`to-tickets`, `code-review`, `security-review` (WIF) | `ci-cd-and-automation` | Deixar o Claude te questionar sobre o Marco 0 antes de qualquer código |
-| 1 · Primeira chamada de LLM | `teach` (traces, evals), `claude-api`, `tdd` | `observability-and-instrumentation` | Escrever o dataset inicial você mesmo (🎓), sem o Claude |
-| 2 · Ingestão | `teach` (chunking, embeddings, HNSW), `domain-modeling` (schema), `diagnosing-bugs` | `context-engineering` | Transformar a rotina semanal (seção 6) na sua skill `/triage` com `skill-creator` |
-| 3 · RAG e usuários | `frontend-design`, `webapp-testing` ou `/run`, `security-review` (CASL) | `security-and-hardening` | Rotular 20 respostas à mão antes de confiar no juiz |
-| 4 · Evals no CI | `claude-api` (preços), `schedule`/`loop` (acompanhar CI) | `documentation-and-adrs` | Escrever o ADR 001 com `grill-me` questionando os números |
-| 5 · Agente e MCP | `mcp-builder`, `claude-api` (tools) | superpowers `dispatching-parallel-agents` (só ler) | Comparar `mattpocock` e `superpowers` numa feature |
-| 6 · Custo e latência | `claude-api` (caching, batch), `dataviz` (painel) | | Medir antes e depois de cada otimização em `experiments.md` |
-| 7 · Rollout | `security-review` (guardrails, PII) | `shipping-and-launch` | |
+| 1 · Ler textos | `domain-modeling` (schema), `frontend-design`, `webapp-testing` ou `/run`, `security-review` (CASL) | `security-and-hardening` | Desenhar o schema de fontes e trechos (🎓) antes de pedir o código |
+| 2 · Trechos relacionados | `teach` (embeddings, HNSW, RRF, evals), `claude-api`, `tdd`, `diagnosing-bugs` | `observability-and-instrumentation` | Escrever o gabarito você mesmo (🎓), sem o Claude |
+| 3 · Notas e conceitos | `domain-modeling`, `frontend-design`, `schedule`/`loop` (acompanhar CI) | `context-engineering` | Transformar a rotina semanal (seção 6) na sua skill `/triage` com `skill-creator` |
+| 4 · Chat com citações | `claude-api` (preços), `security-review` (prompt injection) | `documentation-and-adrs` | Rotular 20 respostas à mão antes de confiar no juiz |
+| 5 · Artefatos | `claude-api` (tools) | superpowers `dispatching-parallel-agents` (só ler) | Comparar `mattpocock` e `superpowers` numa feature |
+| 6 · Web, compartilhar e MCP | `mcp-builder`, `security-review` | | Tentar enganar o Atlas com uma página maliciosa sua |
+| 7 · Custo e rollout | `claude-api` (caching, batch), `dataviz` (painel) | `shipping-and-launch` | Medir antes e depois de cada otimização em `experiments.md` |
 | 8 · Portfólio | `handoff`, `writing-for-agents` (README), `skill-creator` | | Revisar as skills que você escreveu, com evals |
 
 Sempre: `/session-start`, `/session-end`, `/code-review` antes de cada PR, `/simplify` depois que uma feature funciona.
@@ -45,8 +45,8 @@ Sempre: `/session-start`, `/session-end`, `/code-review` antes de cada PR, `/sim
 
 | Ideia | Quando | Estado |
 | --- | --- | --- |
-| `/triage`: a rotina semanal da seção 6 (Langfuse → categorizar → `perguntas.jsonl` → hipótese) | Marco 2 | ❌ |
-| `/experiment`: registrar a hipótese, rodar `pnpm eval` antes e depois, preencher `experiments.md` | Marco 3 ou 4 | ❌ |
+| `/triage`: a rotina semanal da seção 6 (Langfuse → categorizar → dataset → hipótese) | Marco 3 | ❌ |
+| `/experiment`: registrar a hipótese, rodar `pnpm eval` antes e depois, preencher `experiments.md` | Marco 2 ou 3 | ❌ |
 | Melhorar `/session-end` com `skill-creator` (evals da própria skill) | Depois de cerca de 5 sessões | ❌ |
 
 ## Diário de skills

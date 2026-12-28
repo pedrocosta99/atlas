@@ -1,6 +1,6 @@
 # Atlas: guia de construção
 
-Guia para abrir no VS Code e construir o Atlas, um assistente que responde perguntas sobre documentos com citações, executa ações por um agente e é medido com evals e traces. Ele segue o ciclo de trabalho de um AI engineer (observar, virar eval, ajustar, medir, subir) desde a primeira semana, roda no Google Cloud e foi desenhado para custar perto de zero enquanto é um playground de estudo.
+Guia para construir o Atlas, um espaço de estudo em que cada conceito leva a todos os lugares onde aparece: nos autores, nas suas notas e no que você já leu. A ideia do produto está em `docs/product.md`. O projeto segue o ciclo de trabalho de um AI engineer (observar, virar eval, ajustar, medir, subir), roda no Google Cloud e foi desenhado para custar perto de zero enquanto é um playground de estudo.
 
 Preços e limites conferidos em 18/12/2026. Free tiers mudam com aviso curto: confira as fontes no fim antes de abrir uma conta paga.
 
@@ -11,8 +11,8 @@ Sugestão de uso: salve este arquivo como `docs/guide.md` no repositório, e cop
 ## 1. Princípios do projeto
 
 1. **No ar desde a semana 1.** Um deploy feio que funciona vale mais que um local perfeito. Toda semana termina com algo publicado.
-2. **Eval antes de prompt.** O dataset nasce na semana 2 com 10 a 15 perguntas e cresce a cada marco.
-3. **Trace desde a primeira chamada de LLM.** Langfuse entra junto com o `/chat`, não no fim.
+2. **Eval antes de prompt.** O gabarito nasce no marco 2, antes da busca, com cerca de 15 trechos, e cresce a cada marco.
+3. **Trace desde a primeira chamada de LLM.** Langfuse entra junto com a primeira chamada, no marco 2, não no fim.
 4. **Uma mudança por vez, sempre medida.** Prompt, chunking, modelo ou top-k: troque um, rode a eval, anote.
 5. **Provedor trocável.** O código chama modelos por "papel" (barato, forte, juiz, embedding), nunca por nome espalhado. Assim você compara Gemini e Claude sem reescrever.
 6. **Custo visível.** Cada mensagem grava tokens e custo. Orçamento com alerta em todas as contas.
@@ -142,7 +142,7 @@ atlas/
 │  ├─ sdk/          cliente gerado do OpenAPI (Kubb)
 │  └─ ui/           seu design system
 ├─ evals/
-│  ├─ datasets/     perguntas.jsonl (cresce toda semana)
+│  ├─ datasets/     ligacoes.jsonl, o gabarito (cresce toda semana)
 │  └─ *.eval.ts     suítes Evalite
 ├─ infra/
 │  ├─ docker-compose.yml   postgres+pgvector (Langfuse local é opcional)
@@ -187,9 +187,9 @@ Todo código chama `model('cheap')`, nunca um id direto. Trocar o Atlas inteiro 
 
 ## 5. Roteiro em marcos
 
-Cada marco tem quatro partes: o que construir, a prática do dia a dia de AI engineer que ele treina, as ferramentas e o critério de pronto. A rotina semanal da seção 6 começa a valer no marco 2.
+Cada marco tem quatro partes: o que construir, a prática do dia a dia de AI engineer que ele treina, as ferramentas e o critério de pronto. A rotina semanal da seção 6 começa a valer no marco 2. O produto está descrito em `docs/product.md`; a ordem dos marcos mudou em 2026-12-28 (ADR 0004).
 
-### Marco 0 · Semana 1 · Fundação no ar
+### Marco 0 · Fundação no ar
 
 Construir:
 - [x] Monorepo com pnpm workspaces e Turborepo, ESLint, Prettier, Vitest.
@@ -204,104 +204,112 @@ Prática treinada: entrega contínua desde o dia 1.
 Ferramentas: pnpm, Turborepo, Drizzle, Hono, Docker, Cloud Run, Artifact Registry, GitHub Actions, Neon.
 Pronto quando: a URL do Cloud Run abre, você faz login, e um PR que quebra o teste não passa.
 
-### Marco 1 · Semana 2 · Primeira chamada de LLM, já medida
+### Marco 1 · Ler textos no Atlas
 
 Construir:
-- [ ] `/chat` com `streamText` do AI SDK e `useChat` no React.
-- [ ] Registro de modelos por papel (`packages/ai/src/models.ts`).
-- [ ] Tabela `usage`: tokens de entrada, saída e custo estimado por mensagem.
-- [ ] Langfuse via OpenTelemetry (`experimental_telemetry` do AI SDK) com `userId` e versão do prompt em cada trace.
-- [ ] Prompt do sistema em arquivo versionado em `packages/ai/prompts/`.
-- [ ] **Dataset inicial**: 10 a 15 perguntas em `evals/datasets/perguntas.jsonl`, escritas antes de mexer no prompt. Inclua 3 fora do escopo e 2 com tentativa de prompt injection.
-- [ ] Primeira suíte Evalite com checagens determinísticas (respondeu em português, recusou o fora do escopo).
+- [ ] Interface em inglês (a tela de login está em português).
+- [ ] Upload de EPUB, texto puro e PDF com texto selecionável para o Cloud Storage, com tabela de fontes e status.
+- [ ] Extração do texto com seções e um **endereço estável para cada trecho**, do qual dependem citações, notas e ligações.
+- [ ] Tela de leitura: o texto primeiro, com as abas Notes, Reading e Links, e volta para onde a pessoa parou.
+- [ ] Destaques e seções marcadas como lidas.
+- [ ] Permissão com CASL: tudo nasce privado.
+- [ ] Começar com 5 a 10 textos, de preferência em domínio público.
 
-Prática treinada: trace e eval antes de otimizar.
-Ferramentas: AI SDK, Gemini Flash-Lite (free tier), Langfuse Cloud, Evalite.
-Pronto quando: o chat responde em stream no ar, você abre o trace de qualquer mensagem e a eval roda com `pnpm eval`.
+Prática treinada: preparar bem os dados antes de usar IA.
+Ferramentas: Cloud Storage, Drizzle, CASL, TanStack Router.
+Pronto quando: você lê um livro inteiro no Atlas, fecha e volta ao mesmo ponto com os destaques no lugar.
 
-### Marco 2 · Semanas 3 e 4 · Ingestão e embeddings
-
-Construir:
-- [ ] Upload de PDF e markdown para o Cloud Storage, com tabela `documents` e status.
-- [ ] Worker pg-boss: extrair texto, chunking por título e parágrafo com sobreposição, `embedMany`, gravar no pgvector com índice HNSW e coluna `tsvector`.
-- [ ] Worker como Cloud Run Job disparado pelo Cloud Scheduler a cada 10 minutos (no dev, roda local).
-- [ ] Tela de documentos com status da ingestão.
-- [ ] Ampliar o dataset para 30 perguntas, cada uma com o id do documento que deveria ser achado.
-- [ ] Eval de retrieval: recall@5 (o documento certo está entre os 5 primeiros?).
-
-Prática treinada: RAG como problema de busca, medido sem LLM.
-Ferramentas: pg-boss, pgvector, `gemini-embedding-001`, Cloud Storage, Cloud Run Jobs, Cloud Scheduler.
-Pronto quando: 50 documentos indexados e o recall@5 aparece num relatório da eval.
-
-### Marco 3 · Semanas 5 e 6 · RAG com citações e primeiros usuários
+### Marco 2 · Trechos relacionados, medidos
 
 Construir:
-- [ ] Busca híbrida: vetorial + full-text, fundidas com RRF.
-- [ ] Rerank opcional (compare com e sem na eval; se não melhorar, não use).
-- [ ] Filtro de permissão com CASL **antes** da busca.
-- [ ] Respostas com citações clicáveis e "não encontrei" quando a base não cobre.
-- [ ] Botão de feedback (polegar) ligado ao trace do Langfuse.
-- [ ] **Usuários reais**: convide 3 a 5 pessoas para usar com documentos públicos (manuais, docs de bibliotecas open source).
-- [ ] Eval com LLM juiz: a resposta está apoiada nos trechos citados? Rotule 20 respostas à mão e meça quanto o juiz concorda com você.
+- [ ] **Gabarito escrito por você antes da busca** 🎓: cerca de 15 trechos que você conhece bem em `evals/datasets/ligacoes.jsonl`, cada um com os trechos que o Atlas deveria achar. Inclua casos entre línguas e casos sem nenhuma ligação boa.
+- [ ] Registro de modelos por papel (`packages/ai/src/models.ts`) e tabela `usage` com tokens e custo.
+- [ ] Langfuse via OpenTelemetry com `userId` e versão do prompt em cada trace.
+- [ ] Worker pg-boss: chunking por seção e parágrafo, `embedMany`, pgvector com HNSW e `tsvector`. No ar, vira Cloud Run Job.
+- [ ] Busca híbrida (vetorial + full-text, com RRF), com a permissão aplicada **antes** da busca.
+- [ ] Teste entre línguas: um trecho em português acha o equivalente em alemão, francês e inglês?
+- [ ] Rerank opcional: só fica se melhorar a eval.
+- [ ] Sugestões na aba Links, com um motivo curto ("mesmo termo", "ideia parecida, outra palavra").
+- [ ] Eval de busca com Evalite: recall@5 contra o gabarito.
 
-Prática treinada: produto e feedback de verdade, juiz validado.
-Ferramentas: Postgres FTS, CASL, Langfuse scores, Evalite com juiz.
-Pronto quando: toda resposta cita fonte, alguém além de você usou, e você tem os primeiros traces com feedback negativo para triar.
+Prática treinada: RAG como problema de busca, medido antes de otimizar.
+Ferramentas: AI SDK, `gemini-embedding-001`, pgvector, pg-boss, Langfuse, Evalite, Cloud Run Jobs, Cloud Scheduler.
+Pronto quando: você seleciona um trecho, vê trechos de outros autores e o recall@5 aparece no relatório da eval.
 
-### Marco 4 · Semanas 7 e 8 · Evals no CI e comparação de modelos
-
-Construir:
-- [ ] Workflow `evals.yml`: roda a suíte em todo PR que mexe em `packages/ai`, `packages/rag` ou `evals/`, e comenta o resultado no PR.
-- [ ] Bloquear merge se a taxa de acerto cair mais que 5 pontos.
-- [ ] Datasets sincronizados com o Langfuse para ver experimentos lado a lado.
-- [ ] **Comparação de modelos**: rode a mesma suíte com Gemini Flash-Lite, Gemini Flash, Claude Haiku 5.5 e Claude Sonnet 5.5. Calcule custo por resposta correta (custo total dividido pelos acertos).
-- [ ] Escreva um ADR em `docs/adr/`: qual modelo o Atlas usa para chat e por quê, com os números.
-
-Prática treinada: decisão de modelo baseada em custo e qualidade.
-Ferramentas: Evalite, GitHub Actions, Langfuse Experiments, Claude API (gasto esperado de poucos dólares).
-Pronto quando: um PR que piora a busca é bloqueado e o ADR tem uma tabela de custo por acerto.
-
-### Marco 5 · Semanas 9 e 10 · Agente com tools e MCP
+### Marco 3 · Notas e conceitos: a primeira versão completa
 
 Construir:
-- [ ] Tools tipadas com Zod: `buscarDocs`, `resumirDocumento`, `criarTarefa`.
-- [ ] Loop do agente com `stopWhen` limitando passos, erros devolvidos como resultado de tool, nunca engolidos.
-- [ ] Ação sensível (`criarTarefa` num sistema externo, por exemplo GitHub Issues) passa por aprovação humana: a tool cria um pedido pendente.
-- [ ] Servidor MCP expondo `buscarDocs`, testado no Claude Desktop ou Claude Code.
-- [ ] Eval de trajetória: para cada pergunta, a tool certa foi chamada? Quantos passos?
-- [ ] Teto de custo por conversa do agente.
+- [ ] Notas a partir de um trecho ou livres, ligadas a vários trechos e conceitos.
+- [ ] **Antes de notas pessoais irem para o modelo:** passar para um tier pago, que não usa os dados para melhorar produtos.
+- [ ] Notas também aparecem nas sugestões.
+- [ ] Aceitar ou recusar uma sugestão. Cada escolha fica guardada e pode ampliar o gabarito.
+- [ ] Conceitos com vários nomes, em várias línguas, e definição própria opcional.
+- [ ] Página do conceito: o que cada autor diz, o que você escreveu e a sua definição.
+- [ ] Workflow `evals.yml`: a suíte roda em todo PR que mexe na busca e comenta o resultado.
+- [ ] Allowlist vira tabela com tela de admin, e os 3 primeiros usuários entram.
+
+Prática treinada: produto e feedback de verdade, com a eval protegendo cada mudança.
+Ferramentas: Drizzle, TanStack Query, Evalite, GitHub Actions.
+Pronto quando: você estuda uma semana no Atlas, e alguém além de você salvou um conceito.
+
+### Marco 4 · Chat com citações
+
+Construir:
+- [ ] `/chat` com `streamText` e `useChat`, a partir do texto aberto ou da biblioteca.
+- [ ] Prompt do sistema versionado em `packages/ai/prompts/`.
+- [ ] Citações clicáveis que abrem o trecho, e "não encontrei" quando a biblioteca não cobre.
+- [ ] Markdown das respostas sem HTML cru, para evitar XSS.
+- [ ] Botão de feedback ligado ao trace do Langfuse.
+- [ ] Eval com LLM juiz: a resposta está apoiada nos trechos citados? Rotule 20 respostas à mão e meça quanto o juiz concorda com você. Inclua perguntas fora do escopo e tentativas de prompt injection.
+- [ ] **Comparação de modelos** Gemini e Claude, com custo por resposta correta e um ADR com os números.
+
+Prática treinada: juiz validado e decisão de modelo por custo e qualidade.
+Ferramentas: AI SDK, Langfuse, Evalite com juiz, Claude API (gasto esperado de poucos dólares).
+Pronto quando: toda resposta cita a fonte, e o ADR tem uma tabela de custo por acerto.
+
+### Marco 5 · Artefatos com um agente
+
+Construir:
+- [ ] Rascunho de artefatos com citações: comparação entre autores, resumo de um conceito, mapa de conceitos.
+- [ ] Editor: a pessoa revisa e guarda. O artefato pronto também é achado e ligado.
+- [ ] Tools tipadas com Zod e loop do agente com `stopWhen`; erros voltam como resultado da tool, nunca engolidos.
+- [ ] Nada é salvo ou alterado na biblioteca sem a aprovação da pessoa.
+- [ ] Eval de trajetória: a tool certa foi chamada? Quantos passos?
+- [ ] Teto de custo por artefato.
 
 Prática treinada: agentes com limites, avaliados pela trajetória.
-Ferramentas: AI SDK (tools e `stopWhen`), MCP SDK, Claude Sonnet 5.5 ou Gemini Flash.
-Pronto quando: o agente resolve tarefas de 3 passos ou mais e você usa o Atlas pelo Claude via MCP.
+Ferramentas: AI SDK (tools e `stopWhen`), Claude Sonnet 5.5 ou Gemini Flash.
+Pronto quando: você guarda uma comparação entre dois autores em que toda afirmação leva ao texto.
 
-### Marco 6 · Semanas 11 e 12 · Custo, latência e Claude pelo Google Cloud
+### Marco 6 · Busca na web, compartilhamento e MCP
 
 Construir:
-- [ ] Prompt caching na parte fixa do prompt; confira a taxa de cache no `usage` e no Langfuse.
-- [ ] Painel de custo por usuário e por feature (uma página no admin lendo a tabela `usage`).
-- [ ] Medir tempo até o primeiro token e tempo total no p50 e p95.
+- [ ] Busca na web só quando a pessoa pede, com resultados separados da biblioteca e a opção de salvar uma página como fonte.
+- [ ] Texto vindo da web tratado como dado, nunca instrução.
+- [ ] Compartilhar um item com os convidados. Compartilhar um texto nunca compartilha as notas sobre ele.
+- [ ] Servidor MCP que expõe a busca na biblioteca, testado no Claude Desktop ou Claude Code.
+
+Prática treinada: conteúdo não confiável e permissões entre pessoas.
+Ferramentas: CASL, MCP SDK, uma API de busca a escolher.
+Pronto quando: um convidado vê só o que foi compartilhado, e você consulta o Atlas pelo Claude via MCP.
+
+### Marco 7 · Custo, latência e rollout com cuidado
+
+Construir:
+- [ ] Prompt caching na parte fixa do prompt, com a taxa de cache no `usage` e no Langfuse.
+- [ ] Painel de custo por usuário e por feature.
+- [ ] Tempo até o primeiro token e tempo total, no p50 e p95.
 - [ ] Evals noturnas via Batch API (metade do preço), disparadas pelo Cloud Scheduler.
-- [ ] Experimento opcional: chamar o Claude pelo Vertex AI (`@ai-sdk/google-vertex`, autenticação por conta de serviço do Cloud Run) e comparar latência e preço com a API da Anthropic.
+- [ ] Feature flags no PostHog: uma mudança de prompt ou modelo vai para parte dos usuários primeiro.
+- [ ] Fallback de provedor, rate limit por usuário e teto diário de tokens.
+- [ ] Mascarar dados pessoais nos logs.
+- [ ] Experimento opcional: Claude pelo Vertex AI, comparando latência e preço com a API da Anthropic.
 
-Prática treinada: custo e latência como decisão de arquitetura.
-Ferramentas: prompt caching, Batch API, Langfuse cost tracking, Vertex AI.
-Pronto quando: você sabe o custo por usuário por mês e o p95 de latência, e reduziu um dos dois com um experimento registrado.
+Prática treinada: custo e latência como decisão de arquitetura, e reverter rápido.
+Ferramentas: prompt caching, Batch API, Langfuse, PostHog, Vertex AI.
+Pronto quando: você sabe o custo por usuário por mês e o p95, e subiu uma mudança decidida com números.
 
-### Marco 7 · Semanas 13 e 14 · Rollout com cuidado
-
-Construir:
-- [ ] Feature flags no PostHog: uma mudança de prompt ou modelo vai para 20% dos usuários primeiro.
-- [ ] Compare feedback, custo e latência entre os dois grupos usando a versão do prompt gravada no trace.
-- [ ] Fallback de provedor: se o modelo principal falhar ou der timeout, cai para o outro provedor.
-- [ ] Rate limit por usuário e teto diário de tokens.
-- [ ] Guardrails: tratar texto de documentos como dado, validar a saída com schema, mascarar PII nos logs.
-
-Prática treinada: subir com segurança e reverter rápido.
-Ferramentas: PostHog flags, middleware no Hono, AI SDK.
-Pronto quando: você subiu uma mudança para parte dos usuários, comparou e decidiu com números.
-
-### Marco 8 · Semanas 15 e 16 · Incidente, documentação e portfólio
+### Marco 8 · Incidente, documentação e portfólio
 
 Construir:
 - [ ] **Simular um incidente**: chave inválida ou provedor fora. Veja o fallback, o alerta e a mensagem ao usuário.
@@ -321,7 +329,7 @@ Trinta a quarenta e cinco minutos, toda semana, de preferência no mesmo dia:
 
 1. **Triagem de traces (15 min).** No Langfuse, filtre por feedback negativo, erro de tool, resposta vazia e custo alto. Leia 10 traces inteiros.
 2. **Classificar (5 min).** Marque cada falha com uma categoria fixa: retrieval, prompt, tool, modelo ou dado. Conte por categoria.
-3. **Virar eval (10 min).** Adicione as 3 a 5 falhas mais representativas ao `perguntas.jsonl`.
+3. **Virar eval (10 min).** Adicione as 3 a 5 falhas mais representativas ao gabarito (`ligacoes.jsonl`).
 4. **Hipótese (5 min).** Escreva em `docs/experiments.md` a mudança que vai testar e a métrica que deve mexer.
 5. **Custo (5 min).** Olhe o gasto da semana no Google Cloud, na Anthropic e no Langfuse. Algo fora do esperado vira tarefa.
 

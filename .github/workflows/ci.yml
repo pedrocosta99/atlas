@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Botão "Run workflow", para publicar sem um merge novo.
+  workflow_dispatch:
 
 # O token do GitHub só lê o código; um job que precisar de mais pede só para si.
 permissions:
@@ -56,3 +58,54 @@ jobs:
           curl --fail --silent http://localhost:8080/ | grep --quiet '<div id="root">'
       - if: failure()
         run: docker logs atlas
+
+  deploy:
+    name: deploy
+    needs: [quality, image]
+    # GCP_PROJECT_ID só existe depois do infra/cloudrun/setup.sh.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.GCP_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Um deploy por vez, sem cancelar o que está no meio de uma migration.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      # Permite trocar a identidade do GitHub por um acesso curto ao Google (WIF).
+      id-token: write
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      PROJECT_NUMBER: ${{ vars.GCP_PROJECT_NUMBER }}
+      REGION: ${{ vars.GCP_REGION }}
+      GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/atlas/atlas-api:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # Antes do login no Google: a instalação não chega perto do acesso.
+      - run: pnpm install --frozen-lockfile
+      - run: docker build --tag "$IMAGE" .
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/atlas
+          service_account: atlas-deployer@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Envia a imagem
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker push "$IMAGE"
+      - name: Aplica as migrations
+        run: |
+          DATABASE_URL=$(gcloud secrets versions access latest --secret=atlas-database-url --project="$PROJECT_ID")
+          echo "::add-mask::$DATABASE_URL"
+          export DATABASE_URL
+          pnpm db:migrate
+      - name: Publica e confere
+        run: infra/cloudrun/deploy.sh "$IMAGE"
