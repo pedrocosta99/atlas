@@ -1,6 +1,7 @@
 import type { Db } from '@atlas/db';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
+import { compress } from 'hono/compress';
 import { secureHeaders } from 'hono/secure-headers';
 
 import { type Auth, CLIENT_IP_HEADER, isAllowed } from './auth.ts';
@@ -36,6 +37,8 @@ export function createApp({ db, files, auth, allowedEmails, webDir }: Deps) {
     }),
   );
 
+  app.use(compress());
+
   // Não consulta o banco: cada checagem acordaria o Neon, que desliga quando parado.
   app.get('/health', (c) => c.json({ status: 'ok' }));
 
@@ -68,7 +71,21 @@ export function createApp({ db, files, auth, allowedEmails, webDir }: Deps) {
 
   app.route('/api/sources', sourceRoutes(db, files));
 
-  if (webDir) app.use(serveStatic({ root: webDir }));
+  // Um endereço errado da API não pode devolver a página.
+  app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));
+
+  if (webDir) {
+    // O nome desses arquivos muda junto com o conteúdo: o navegador guarda para sempre.
+    app.use('/assets/*', async (c, next) => {
+      await next();
+      if (c.res.ok) {
+        c.header('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+    });
+    app.use(serveStatic({ root: webDir }));
+    // Endereço de tela: quem monta é o React, a partir da página inicial.
+    app.get('/read/*', serveStatic({ root: webDir, path: 'index.html' }));
+  }
 
   return app;
 }

@@ -207,6 +207,15 @@ it('serve a tela com uma política que bloqueia scripts de fora', async () => {
     const csp = res.headers.get('content-security-policy');
     expect(csp).toContain("default-src 'self'");
     expect(csp).not.toContain('unsafe-inline');
+
+    // O endereço de um livro abre a mesma página; um da API errado, não.
+    const app = appWith({ webDir });
+    expect(await (await app.request('/read/1')).text()).toBe('<h1>Atlas</h1>');
+    expect((await app.request('/outro')).status).toBe(404);
+    const { cookie } = await login(app, INVITED);
+    const missing = await app.request('/api/outro', { headers: { cookie } });
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toEqual({ error: 'not_found' });
   } finally {
     await rm(webDir, { recursive: true });
   }

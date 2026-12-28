@@ -130,6 +130,79 @@ it('a convidada só vê o livro depois de compartilhado', async () => {
   expect(await library('bia')).toMatchObject([{ title: 'Freud', mine: false }]);
 });
 
+interface Book {
+  sections: {
+    id: string;
+    title: string;
+    byAuthor: boolean;
+    blocks: object[];
+  }[];
+}
+
+it('entrega o livro inteiro, em ordem, só a quem pode ler', async () => {
+  const id = await uploaded();
+  const res = await as('ana').request(`/${id}`);
+  expect(await res.json()).toMatchObject({
+    title: 'Freud',
+    mine: true,
+    sections: [
+      {
+        title: 'Chapter 1',
+        byAuthor: true,
+        blocks: [
+          { kind: 'heading', text: 'Chapter 1', page: null },
+          { kind: 'paragraph', text: 'um' },
+          { kind: 'paragraph', text: 'dois' },
+        ],
+      },
+    ],
+  });
+  expect((await as('bia').request(`/${id}`)).status).toBe(404);
+  expect((await as('ana').request('/nao-e-um-id')).status).toBe(404);
+
+  await db.update(sources).set({ visibility: 'shared' });
+  expect(await (await as('bia').request(`/${id}`)).json()).toMatchObject({
+    mine: false,
+    sections: [{ title: 'Chapter 1' }],
+  });
+});
+
+it('marcar uma seção como de outra pessoa vale para as subseções dela', async () => {
+  const text = ['1', '2', '3', '4']
+    .map((n) => `Chapter ${n}\n\nx`)
+    .join('\n\n');
+  const res = await upload('ana', text);
+  const { id } = (await res.json()) as { id: string };
+  // 1 > (2 > 3), 4
+  for (const [title, level] of [
+    ['Chapter 2', 2],
+    ['Chapter 3', 3],
+  ] as const) {
+    await db.update(sections).set({ level }).where(eq(sections.title, title));
+  }
+  const book = async () =>
+    (await (await as('ana').request(`/${id}`)).json()) as Book;
+  const authors = async () => (await book()).sections.map((s) => s.byAuthor);
+  const mark = async (who: string, index: number, byAuthor: unknown) => {
+    const section = (await book()).sections[index];
+    const path = `/${id}/sections/${section?.id}`;
+    return (await send(who, 'PATCH', path, { byAuthor })).status;
+  };
+
+  expect(await mark('ana', 1, false)).toBe(200);
+  expect(await authors()).toEqual([true, false, false, true]);
+  expect(await mark('ana', 0, false)).toBe(200);
+  expect(await authors()).toEqual([false, false, false, true]);
+  expect(await mark('ana', 3, false)).toBe(200);
+  expect(await mark('ana', 0, true)).toBe(200);
+  expect(await authors()).toEqual([true, true, true, false]);
+
+  expect(await mark('ana', 0, 'x')).toBe(400);
+  await db.update(sources).set({ visibility: 'shared' });
+  expect(await mark('bia', 0, false)).toBe(404);
+  expect(await authors()).toEqual([true, true, true, false]);
+});
+
 it('corrige os dados do livro', async () => {
   const id = await uploaded();
   const changes = { title: ' Além ', author: 'Freud', language: 'DE' };

@@ -1,0 +1,281 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { type ChangeEvent, type FormEvent, useState } from 'react';
+
+import {
+  ApiError,
+  deleteSource,
+  listSources,
+  type Source,
+  updateSource,
+  uploadSource,
+} from './api.ts';
+import { SignOut } from './app.tsx';
+import { languageName, languageOptions } from './language.ts';
+import { useSession } from './session.ts';
+
+const LIBRARY = ['sources'];
+
+export function Library() {
+  const session = useSession();
+  const library = useQuery({ queryKey: LIBRARY, queryFn: listSources });
+  // Um livro por vez com o formulário aberto. Depois do envio, é o que acabou de chegar.
+  const [editing, setEditing] = useState<string | null>(null);
+
+  return (
+    <div className="library">
+      <header>
+        <h1>Atlas</h1>
+        <div className="account">
+          {session.data?.status === 'signed-in' && (
+            <span>{session.data.user.name}</span>
+          )}
+          <SignOut />
+        </div>
+      </header>
+      <main>
+        <div className="shelf-head">
+          <h2>Library</h2>
+          <AddBooks onAdded={setEditing} />
+        </div>
+        {library.isPending ? (
+          <p role="status">Opening your library…</p>
+        ) : library.isError ? (
+          <div className="notice">
+            <p role="alert">Your library didn’t load.</p>
+            <button onClick={() => void library.refetch()}>Try again</button>
+          </div>
+        ) : library.data.length === 0 ? (
+          <p className="empty">
+            Nothing here yet. Add an EPUB or a plain text file, and Atlas will
+            split it into chapters you can read.
+          </p>
+        ) : (
+          <ul className="shelf">
+            {library.data.map((source) => (
+              <li key={source.id}>
+                {editing === source.id ? (
+                  <Details source={source} onClose={() => setEditing(null)} />
+                ) : (
+                  <Entry source={source} onEdit={() => setEditing(source.id)} />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </main>
+    </div>
+  );
+}
+
+const PROBLEMS: Record<string, string> = {
+  unsupported_format: 'Atlas reads EPUB and plain text (.txt) for now.',
+  too_large: 'The file is over the 20 MB limit.',
+  protected: 'This book is copy-protected, so Atlas can’t open it.',
+  empty: 'There is no text in this file.',
+  invalid: 'The file looks damaged. Try downloading it again.',
+};
+
+const problemOf = (error: unknown) =>
+  (error instanceof ApiError && error.code && PROBLEMS[error.code]) ||
+  'The upload didn’t finish. Try again.';
+
+function AddBooks({ onAdded }: { onAdded: (id: string | null) => void }) {
+  const queryClient = useQueryClient();
+  const upload = useMutation({
+    mutationFn: async (files: File[]) => {
+      const added: Source[] = [];
+      const failed: { name: string; problem: string }[] = [];
+      // Um de cada vez: um arquivo ruim não impede os outros.
+      for (const file of files) {
+        try {
+          added.push(await uploadSource(file));
+        } catch (error) {
+          // Sem login, os próximos também falhariam.
+          if (error instanceof ApiError && error.status === 401) throw error;
+          failed.push({ name: file.name, problem: problemOf(error) });
+        }
+      }
+      return { added, failed };
+    },
+    onSuccess: async ({ added }) => {
+      await queryClient.invalidateQueries({ queryKey: LIBRARY });
+      const [only, another] = added;
+      onAdded(only && !another ? only.id : null);
+    },
+  });
+
+  const choose = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = [...(event.target.files ?? [])];
+    // Permite escolher o mesmo arquivo de novo depois de um erro.
+    event.target.value = '';
+    if (files.length > 0) upload.mutate(files);
+  };
+
+  const failed = upload.data?.failed ?? [];
+  return (
+    <>
+      <label className="file-button primary" aria-disabled={upload.isPending}>
+        {upload.isPending ? 'Adding…' : 'Add books'}
+        <input
+          type="file"
+          accept=".epub,.txt"
+          multiple
+          disabled={upload.isPending}
+          onChange={choose}
+        />
+      </label>
+      {(failed.length > 0 || upload.isError) && (
+        <ul className="problems" role="alert">
+          {upload.isError && <li>{problemOf(upload.error)}</li>}
+          {failed.map(({ name, problem }) => (
+            <li key={name}>
+              <strong>{name}</strong> {problem}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function Entry({ source, onEdit }: { source: Source; onEdit: () => void }) {
+  return (
+    <div className="entry">
+      <Link to="/read/$sourceId" params={{ sourceId: source.id }}>
+        <span className="title">{source.title}</span>
+        <span className="author">{source.author ?? 'Unknown author'}</span>
+      </Link>
+      <span className="language">
+        {source.language && languageName(source.language)}
+      </span>
+      {source.mine && (
+        <button
+          className="quiet"
+          aria-label={`Edit details of ${source.title}`}
+          onClick={onEdit}
+        >
+          Edit
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Details({ source, onClose }: { source: Source; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [removing, setRemoving] = useState(false);
+  const done = async () => {
+    await queryClient.invalidateQueries({ queryKey: LIBRARY });
+    onClose();
+  };
+  const save = useMutation({
+    mutationFn: (form: FormData) =>
+      updateSource(source.id, {
+        title: field(form, 'title'),
+        author: field(form, 'author'),
+        language: field(form, 'language'),
+      }),
+    onSuccess: async () => {
+      queryClient.removeQueries({ queryKey: ['book', source.id] });
+      await done();
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => deleteSource(source.id),
+    onSuccess: async () => {
+      queryClient.removeQueries({ queryKey: ['book', source.id] });
+      await done();
+    },
+  });
+  const busy = save.isPending || remove.isPending;
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    save.mutate(new FormData(event.currentTarget));
+  };
+
+  return (
+    <form
+      className="details"
+      aria-label={`Details of ${source.title}`}
+      onSubmit={submit}
+    >
+      <p>Files often get these wrong. Fix anything that looks off.</p>
+      <label>
+        Title
+        <input
+          name="title"
+          defaultValue={source.title}
+          maxLength={500}
+          required
+          autoFocus
+        />
+      </label>
+      <label>
+        Author
+        <input
+          name="author"
+          defaultValue={source.author ?? ''}
+          maxLength={500}
+        />
+      </label>
+      <label>
+        Language of the text
+        <select name="language" defaultValue={source.language ?? ''}>
+          <option value="">Not sure</option>
+          {languageOptions(source.language).map(({ code, name }) => (
+            <option key={code} value={code}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {(save.isError || remove.isError) && (
+        <p role="alert">
+          {save.isError
+            ? 'The changes were not saved.'
+            : 'The book is still here.'}{' '}
+          Try again.
+        </p>
+      )}
+      {removing ? (
+        <div className="actions">
+          <p>Remove this book, with its file and highlights?</p>
+          <button
+            type="button"
+            className="danger"
+            disabled={busy}
+            onClick={() => remove.mutate()}
+          >
+            Remove book
+          </button>
+          <button type="button" onClick={() => setRemoving(false)}>
+            Keep it
+          </button>
+        </div>
+      ) : (
+        <div className="actions">
+          <button className="primary" disabled={busy}>
+            Save
+          </button>
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="quiet push"
+            onClick={() => setRemoving(true)}
+          >
+            Remove…
+          </button>
+        </div>
+      )}
+    </form>
+  );
+}
+
+function field(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === 'string' ? value.trim() : '';
+}

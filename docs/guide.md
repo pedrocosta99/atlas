@@ -207,7 +207,7 @@ Pronto quando: a URL do Cloud Run abre, você faz login, e um PR que quebra o te
 ### Marco 1 · Ler textos no Atlas
 
 Construir:
-- [ ] Interface em inglês (a tela de login está em português).
+- [x] Interface em inglês.
 - [ ] Upload de EPUB, texto puro e PDF com texto selecionável para o Cloud Storage, com tabela de fontes e status.
 - [ ] Extração do texto com seções e um **endereço estável para cada trecho**, do qual dependem citações, notas e ligações.
 - [ ] Tela de leitura: o texto primeiro, com as abas Notes, Reading e Links, e volta para onde a pessoa parou.

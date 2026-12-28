@@ -7,7 +7,7 @@ import {
   type TextFormat,
   UnreadableFileError,
 } from '@atlas/rag';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, lt, lte, min } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 
@@ -96,6 +96,104 @@ export function sourceRoutes(db: Db, files: FileStore) {
     },
   );
 
+  /** O livro inteiro: até os maiores cabem numa resposta de poucos MB, comprimida. */
+  app.get('/:id', async (c) => {
+    const userId = c.get('user').id;
+    const access = accessFor(db, userId);
+    const sourceId = toUuid(c.req.param('id'));
+    const [source] = await db
+      .select({ ...publicFields, ownerId: sources.ownerId })
+      .from(sources)
+      .where(and(eq(sources.id, sourceId), access.allowed('read', 'Source')));
+    if (!source) return c.json({ error: 'not_found' }, 404);
+
+    const [sectionRows, blockRows] = await Promise.all([
+      db
+        .select({
+          id: sections.id,
+          title: sections.title,
+          level: sections.level,
+          byAuthor: sections.byAuthor,
+        })
+        .from(sections)
+        .where(and(eq(sections.sourceId, sourceId), access.readableSections()))
+        .orderBy(asc(sections.position)),
+      db
+        .select({
+          sectionId: blocks.sectionId,
+          id: blocks.id,
+          kind: blocks.kind,
+          text: blocks.text,
+          page: blocks.page,
+        })
+        .from(blocks)
+        .where(and(eq(blocks.sourceId, sourceId), access.readableBlocks()))
+        .orderBy(asc(blocks.position)),
+    ]);
+    const bySection = Map.groupBy(blockRows, (block) => block.sectionId);
+    const { ownerId, ...fields } = source;
+    return c.json({
+      ...fields,
+      mine: ownerId === userId,
+      sections: sectionRows.map((section) => ({
+        ...section,
+        blocks: (bySection.get(section.id) ?? []).map(
+          ({ id, kind, text, page }) => ({ id, kind, text, page }),
+        ),
+      })),
+    });
+  });
+
+  /** Diz se o autor escreveu uma seção. Vale também para as subseções dela. */
+  app.patch('/:id/sections/:sectionId', async (c) => {
+    const body: unknown = await c.req.json().catch(() => null);
+    const byAuthor = (body as { byAuthor?: unknown } | null)?.byAuthor;
+    if (typeof byAuthor !== 'boolean') return c.json({ error: 'invalid' }, 400);
+
+    const [section] = await db
+      .select({
+        sourceId: sections.sourceId,
+        position: sections.position,
+        level: sections.level,
+      })
+      .from(sections)
+      .innerJoin(sources, eq(sources.id, sections.sourceId))
+      .where(
+        and(
+          eq(sections.id, toUuid(c.req.param('sectionId'))),
+          ownSource(c.get('user').id, c.req.param('id'), 'update'),
+        ),
+      );
+    if (!section) return c.json({ error: 'not_found' }, 404);
+
+    const inSource = eq(sections.sourceId, section.sourceId);
+    // A próxima seção do mesmo nível, ou acima, é onde as subseções acabam.
+    const [next] = await db
+      .select({ position: min(sections.position) })
+      .from(sections)
+      .where(
+        and(
+          inSource,
+          gt(sections.position, section.position),
+          lte(sections.level, section.level),
+        ),
+      );
+    const changed = await db
+      .update(sections)
+      .set({ byAuthor })
+      .where(
+        and(
+          inSource,
+          gte(sections.position, section.position),
+          next?.position == null
+            ? undefined
+            : lt(sections.position, next.position),
+        ),
+      )
+      .returning({ id: sections.id });
+    return c.json({ byAuthor, sectionIds: changed.map(({ id }) => id) });
+  });
+
   /** A pessoa corrige o que o arquivo informou errado. */
   app.patch('/:id', async (c) => {
     const changes = readChanges(await c.req.json().catch(() => null));
@@ -121,10 +219,8 @@ export function sourceRoutes(db: Db, files: FileStore) {
 
   /** "Não é seu" e "não existe" dão a mesma resposta, para não revelar livros privados. */
   function ownSource(userId: string, id: string, action: 'update' | 'delete') {
-    // O Postgres daria erro ao comparar um uuid com outro texto.
-    const uuid = UUID.test(id) ? id : '00000000-0000-0000-0000-000000000000';
     return and(
-      eq(sources.id, uuid),
+      eq(sources.id, toUuid(id)),
       accessFor(db, userId).allowed(action, 'Source'),
     );
   }
@@ -169,6 +265,10 @@ export function sourceRoutes(db: Db, files: FileStore) {
 
   return app;
 }
+
+/** O Postgres daria erro ao comparar um uuid com outro texto. */
+const toUuid = (id: string) =>
+  UUID.test(id) ? id : '00000000-0000-0000-0000-000000000000';
 
 function formatOf(name: string): TextFormat | undefined {
   if (/\.epub$/i.test(name)) return 'epub';

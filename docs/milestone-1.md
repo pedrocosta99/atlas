@@ -42,7 +42,7 @@ Files are untrusted: size limits, no scripts, and no HTML from the book reaches 
 
 1. ✅ Tables, privacy rules and tests with two users.
 2. ✅ Plain text and EPUB: extraction, storage and upload.
-3. Library and reader, with the interface in English.
+3. ✅ Library and reader, with the interface in English.
 4. Highlights, sections read and return to the same place.
 5. PDF with selectable text, last because it is the least predictable format: page headers, columns and broken words.
 
@@ -50,4 +50,4 @@ Each step goes online when it works.
 
 ## Not in this milestone
 
-AI, notes, links, sharing, scanned books, offline reading and images inside books.
+Italics and bold (a block holds plain text; the originals are kept, so they can be added without changing addresses), AI, notes, links, sharing, scanned books, offline reading and images inside books.
