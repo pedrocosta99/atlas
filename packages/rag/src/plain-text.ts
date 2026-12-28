@@ -22,6 +22,7 @@ export function extractPlainText(bytes: Uint8Array): ExtractedText {
     current.blocks.push({
       kind: isHeading ? 'heading' : 'paragraph',
       text: clean,
+      styles: [],
       page: null,
     });
   }

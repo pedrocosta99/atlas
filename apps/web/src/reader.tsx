@@ -1,6 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   addHighlight,
@@ -18,7 +25,12 @@ import {
 } from './api.ts';
 import { percent } from './format.ts';
 import { Highlighter } from './highlighter.tsx';
-import { type Mark, marksByBlock, splitByMarks } from './passage.ts';
+import {
+  type Mark,
+  marksByBlock,
+  splitText,
+  type TextPart,
+} from './passage.ts';
 import { Study } from './study.tsx';
 import { findBlock, useReadingPlace } from './use-reading-place.ts';
 
@@ -343,18 +355,23 @@ const TextBlock = memo(function TextBlock({
       )}
       {/* O endereço de um trecho conta caracteres daqui: só o texto do bloco entra. */}
       <Tag data-block={block.id}>
-        {marks
-          ? splitByMarks(block.text, marks).map((part) =>
-              part.highlightId ? (
-                <mark key={part.start} data-highlight={part.highlightId}>
-                  {part.text}
-                </mark>
-              ) : (
-                part.text
-              ),
-            )
+        {marks || block.styles.length > 0
+          ? splitText(block.text, marks ?? [], block.styles).map((part) => (
+              <StyledPart key={part.start} part={part} />
+            ))
           : block.text}
       </Tag>
     </div>
   );
 });
+
+function StyledPart({ part }: { part: TextPart }) {
+  let content: ReactNode = part.text;
+  if (part.bold) content = <strong>{content}</strong>;
+  if (part.italic) content = <em>{content}</em>;
+  return part.highlightId ? (
+    <mark data-highlight={part.highlightId}>{content}</mark>
+  ) : (
+    content
+  );
+}

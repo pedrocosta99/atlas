@@ -18,6 +18,7 @@ export interface Block {
   id: string;
   kind: 'paragraph' | 'heading' | 'quote' | 'footnote';
   text: string;
+  styles: { style: 'italic' | 'bold'; start: number; end: number }[];
   page: string | null;
 }
 

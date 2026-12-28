@@ -5,6 +5,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -151,6 +152,13 @@ export const sections = pgTable(
   ],
 );
 
+/** Do caractere `start` ao `end`, sem incluir o último. */
+export interface BlockStyle {
+  style: 'italic' | 'bold';
+  start: number;
+  end: number;
+}
+
 /**
  * Parágrafos do texto, a base do endereço de um trecho.
  * Não mudam depois da extração: destaques, notas e ligações apontam para eles.
@@ -165,6 +173,8 @@ export const blocks = pgTable(
     position: integer('position').notNull(),
     kind: blockKind('kind').notNull().default('paragraph'),
     text: text('text').notNull(),
+    /** Itálico e negrito ficam à parte: o endereço de um destaque conta só o texto. */
+    styles: jsonb('styles').$type<BlockStyle[]>().notNull().default([]),
     /** Página impressa onde o bloco começa. É texto porque existem páginas como "xii". */
     page: text('page'),
   },

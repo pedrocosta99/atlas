@@ -19,7 +19,7 @@ const { sources, sections, blocks, readingPositions } = schema;
 
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_FIELD_LENGTH = 500;
-// O Postgres aceita até 65.535 valores por comando, e cada bloco usa 6.
+// O Postgres aceita até 65.535 valores por comando, e cada bloco usa 7.
 const ROWS_PER_INSERT = 5000;
 
 /** Rotas da biblioteca. Quem monta garante que `user` já está logado. */
@@ -142,6 +142,7 @@ export function sourceRoutes(db: Db, files: FileStore) {
           id: blocks.id,
           kind: blocks.kind,
           text: blocks.text,
+          styles: blocks.styles,
           page: blocks.page,
         })
         .from(blocks)
@@ -156,7 +157,13 @@ export function sourceRoutes(db: Db, files: FileStore) {
       sections: sectionRows.map((section) => ({
         ...section,
         blocks: (bySection.get(section.id) ?? []).map(
-          ({ id, kind, text, page }) => ({ id, kind, text, page }),
+          ({ id, kind, text, styles, page }) => ({
+            id,
+            kind,
+            text,
+            styles,
+            page,
+          }),
         ),
       })),
     });

@@ -11,9 +11,16 @@ import { DomHandler, Parser, type ParserOptions } from 'htmlparser2';
 
 import { cleanText, isByAuthor, LINE_BREAK } from './clean.ts';
 import {
+  type ClassStyles,
+  readClassStyles,
+  StyleRuns,
+  stylesOf,
+} from './emphasis.ts';
+import {
   type ExtractedBlock,
   type ExtractedSection,
   type ExtractedText,
+  type TextStyle,
   UnreadableFileError,
 } from './types.ts';
 
@@ -66,7 +73,10 @@ export function extractEpub(bytes: Uint8Array): ExtractedText {
   let toc = navPath ? readNav(files, navPath) : new Map<string, TocEntry>();
   if (toc.size === 0 && ncxPath) toc = readNcx(files, ncxPath);
 
-  const reader = new BookReader(toc);
+  const sheets = [...files]
+    .filter(([name]) => /\.css$/i.test(name))
+    .map(([, content]) => content);
+  const reader = new BookReader(toc, readClassStyles(sheets));
   for (const path of spine) {
     const content = files.get(path);
     if (content !== undefined && path !== navPath) reader.read(path, content);
@@ -102,7 +112,10 @@ const PAGE_TEXT = /^\W*(?:pg|page|p|s|seite)?\W*0*(\d+|[ivxlc]+)\W*$/i;
 /** Lê os capítulos em ordem, mantendo a seção e a página de um arquivo para o outro. */
 class BookReader {
   readonly #toc: ReadonlyMap<string, TocEntry>;
+  readonly #classStyles: ClassStyles;
   readonly #sections: ExtractedSection[] = [];
+  readonly #runs = new StyleRuns();
+  #styles: ReadonlySet<TextStyle['style']> = new Set();
   #kind: ExtractedBlock['kind'] = 'paragraph';
   #buffer = '';
   #hasText = false;
@@ -111,8 +124,9 @@ class BookReader {
   #pageMarks = 0;
   #pending: TocEntry | undefined;
 
-  constructor(toc: ReadonlyMap<string, TocEntry>) {
+  constructor(toc: ReadonlyMap<string, TocEntry>, classStyles: ClassStyles) {
     this.#toc = toc;
+    this.#classStyles = classStyles;
   }
 
   read(path: string, content: string) {
@@ -159,9 +173,13 @@ class BookReader {
 
     const outerKind = this.#kind;
     this.#kind = kindOf(node) ?? outerKind;
+    const outerStyles = this.#styles;
+    const styles = stylesOf(node, this.#classStyles);
+    if (styles.length > 0) this.#styles = new Set([...outerStyles, ...styles]);
     this.#walkAll(node.children, path);
     if (isBlock) this.#flush();
     this.#kind = outerKind;
+    this.#styles = outerStyles;
   }
 
   #walkAll(nodes: AnyNode[], path: string) {
@@ -193,6 +211,7 @@ class BookReader {
       this.#blockPage = this.#page;
     }
     this.#buffer += text;
+    this.#runs.add(text, this.#styles);
   }
 
   /** Uma entrada do sumário abre uma seção; no meio de um parágrafo, espera ele acabar. */
@@ -204,13 +223,17 @@ class BookReader {
 
   #flush() {
     const text = cleanText(this.#buffer);
+    const styles = this.#runs.finish(text);
     this.#buffer = '';
     this.#hasText = false;
     if (text) {
       if (this.#sections.length === 0) this.#sections.push(untitled());
-      this.#sections
-        .at(-1)
-        ?.blocks.push({ kind: this.#kind, text, page: this.#blockPage });
+      this.#sections.at(-1)?.blocks.push({
+        kind: this.#kind,
+        text,
+        styles,
+        page: this.#blockPage,
+      });
     }
     const pending = this.#pending;
     this.#pending = undefined;
@@ -315,7 +338,7 @@ function unzipTexts(bytes: Uint8Array): Files {
   let total = 0;
   const entries = unzipSync(bytes, {
     filter: ({ name, originalSize }) => {
-      if (!/\.(xml|opf|ncx|x?html?)$/i.test(name)) return false;
+      if (!/\.(xml|opf|ncx|css|x?html?)$/i.test(name)) return false;
       total += originalSize;
       if (total > MAX_UNPACKED_BYTES)
         throw new UnreadableFileError('too_large');

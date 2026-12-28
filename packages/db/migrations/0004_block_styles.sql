@@ -1,0 +1,1 @@
+ALTER TABLE "blocks" ADD COLUMN "styles" jsonb DEFAULT '[]'::jsonb NOT NULL;

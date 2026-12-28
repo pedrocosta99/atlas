@@ -1,4 +1,4 @@
-import type { Highlight, Passage, Section } from './api.ts';
+import type { Block, Highlight, Passage, Section } from './api.ts';
 
 /** O mesmo limite da API. */
 export const MAX_QUOTE_LENGTH = 10_000;
@@ -87,16 +87,32 @@ export function marksByBlock(
   return marks;
 }
 
-/** Corta o texto onde um destaque começa ou acaba. Num cruzamento, vale o último. */
-export function splitByMarks(
+export interface TextPart {
+  text: string;
+  start: number;
+  highlightId: string | undefined;
+  italic: boolean;
+  bold: boolean;
+}
+
+/**
+ * Corta o texto onde um destaque ou um estilo começa ou acaba.
+ * Num cruzamento de destaques, vale o último.
+ */
+export function splitText(
   text: string,
   marks: Mark[],
-): { text: string; start: number; highlightId: string | undefined }[] {
-  const edges = marks.flatMap((mark) => [mark.start, mark.end]);
+  styles: Block['styles'],
+): TextPart[] {
+  const edges = [...marks, ...styles].flatMap(({ start, end }) => [start, end]);
   const cuts = [...new Set([0, ...edges, text.length])].sort((a, b) => a - b);
+  const has = (style: 'italic' | 'bold', at: number) =>
+    styles.some((s) => s.style === style && s.start <= at && at < s.end);
   return cuts.slice(0, -1).map((start, i) => ({
     text: text.slice(start, cuts[i + 1]),
     start,
     highlightId: marks.findLast((m) => m.start <= start && start < m.end)?.id,
+    italic: has('italic', start),
+    bold: has('bold', start),
   }));
 }

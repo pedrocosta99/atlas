@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 
-import type { Highlight, Section } from './api.ts';
-import { marksByBlock, selectedPassage, splitByMarks } from './passage.ts';
+import type { Block, Highlight, Section } from './api.ts';
+import { marksByBlock, selectedPassage, splitText } from './passage.ts';
 
 afterEach(() => {
   document.getSelection()?.removeAllRanges();
@@ -57,8 +57,13 @@ it('ignora o número da página e uma seleção fora do texto', () => {
 });
 
 it('divide um destaque pelos parágrafos que ele atravessa', () => {
-  const block = (id: string, text: string) =>
-    ({ id, kind: 'paragraph', text, page: null }) as const;
+  const block = (id: string, text: string): Block => ({
+    id,
+    kind: 'paragraph',
+    text,
+    styles: [],
+    page: null,
+  });
   const base = { title: null, level: 1, byAuthor: true };
   const sections: Section[] = [
     { ...base, id: 's1', blocks: [block('a', 'um dois'), block('b', 'três')] },
@@ -80,14 +85,35 @@ it('divide um destaque pelos parágrafos que ele atravessa', () => {
 });
 
 it('destaques que se cruzam não repetem nem perdem texto', () => {
-  const parts = splitByMarks('abcdef', [
-    { id: 'x', start: 1, end: 4 },
-    { id: 'y', start: 3, end: 6 },
-  ]);
+  const parts = splitText(
+    'abcdef',
+    [
+      { id: 'x', start: 1, end: 4 },
+      { id: 'y', start: 3, end: 6 },
+    ],
+    [],
+  );
   expect(parts.map((p) => [p.text, p.highlightId])).toEqual([
     ['a', undefined],
     ['bc', 'x'],
     ['d', 'y'],
     ['ef', 'y'],
+  ]);
+});
+
+it('um destaque que começa no meio de um itálico mantém os dois', () => {
+  const parts = splitText(
+    'abcd',
+    [{ id: 'x', start: 1, end: 3 }],
+    [
+      { style: 'italic', start: 0, end: 2 },
+      { style: 'bold', start: 3, end: 4 },
+    ],
+  );
+  expect(parts.map((p) => [p.text, p.highlightId, p.italic, p.bold])).toEqual([
+    ['a', undefined, true, false],
+    ['b', 'x', true, false],
+    ['c', 'x', false, false],
+    ['d', undefined, false, true],
   ]);
 });

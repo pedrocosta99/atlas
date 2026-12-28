@@ -27,7 +27,7 @@ Files are untrusted: size limits, no scripts, and no HTML from the book reaches 
 | --- | --- |
 | `sources` | owner, title, author, language, format, original file, status, private or shared |
 | `sections` | chapters in order, with their level and whether the author wrote them (a translator's preface is not) |
-| `blocks` | paragraphs in order, with type, text and printed page if known |
+| `blocks` | paragraphs in order, with type, text, italics and bold, and printed page if known |
 | `highlights` | person and passage |
 | `section_reads` | person, section and when it was marked as read |
 | `reading_positions` | person, source and the block where they stopped |
@@ -50,4 +50,4 @@ Each step goes online when it works.
 
 ## Not in this milestone
 
-Italics and bold (a block holds plain text; the originals are kept, so they can be added without changing addresses), AI, notes, links, sharing, scanned books, offline reading and images inside books.
+AI, notes, links, sharing, scanned books, offline reading and images inside books.

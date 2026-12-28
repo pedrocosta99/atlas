@@ -101,6 +101,61 @@ describe('EPUB', () => {
     ]);
   });
 
+  /** Só o que está em cada estilo, para ler o teste sem contar letras. */
+  const styled = (book: Book) =>
+    read(book)
+      .sections.flatMap((s) => s.blocks)
+      .map(({ text, styles }) =>
+        styles.map((s) => [s.style, text.slice(s.start, s.end)]),
+      );
+
+  it('guarda o itálico e o negrito sem mudar o texto', () => {
+    const body = `<p>  O <i> trieb </i>\n <b>não\u00ad  é <em>só</em></b> instinto<i> </i>.</p>
+      <p><i>linha um<br/>linha dois</i></p><i><p>tudo</p></i><p>nada</p>`;
+    expect(blocksOf(body).map((b) => b.text)).toEqual([
+      'O trieb não é só instinto .',
+      'linha um\nlinha dois',
+      'tudo',
+      'nada',
+    ]);
+    expect(styled({ chapters: [body] })).toEqual([
+      [
+        ['italic', 'trieb'],
+        ['bold', 'não é só'],
+        ['italic', 'só'],
+      ],
+      [['italic', 'linha um\nlinha dois']],
+      [['italic', 'tudo']],
+      [],
+    ]);
+  });
+
+  it('entende a ênfase que está só no CSS', () => {
+    const css = `/* x */ .T6 { font-style: italic } p.x, span.forte{FONT-WEIGHT:700}
+      @media all { .gesperrt { letter-spacing: 0.2em; } }
+      em.gesperrt { font-style: normal } .leve { letter-spacing: 0.02em }
+      div .longe { font-style: italic }`;
+    const body = `<p><span class="a T6">um</span> <span class="forte">dois</span>
+      <em class="gesperrt">três</em> <span class="gesperrt">quatro</span>
+      <span class="leve">cinco</span> <span class="longe">seis</span>
+      <span style="font-style: italic">sete</span></p>`;
+    expect(
+      styled({ chapters: [body], extra: { 'OPS/a.css': strToU8(css) } }),
+    ).toEqual([
+      [
+        ['italic', 'um'],
+        ['bold', 'dois'],
+        ['italic', 'três quatro'],
+        ['italic', 'sete'],
+      ],
+    ]);
+  });
+
+  it('um parágrafo com estilos demais fica sem nenhum', () => {
+    const body = `<p>${'<i>a</i>b'.repeat(1001)}</p>`;
+    expect(styled({ chapters: [body] })).toEqual([[]]);
+  });
+
   it('guarda a página onde o bloco começa e tira o número do texto', () => {
     const blocks = blocksOf(`<p>antes</p><span id="page012">[pg 012]</span>
       <p>doze<span epub:type="pagebreak" title="13"></span> e treze</p>

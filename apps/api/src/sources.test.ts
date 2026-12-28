@@ -1,6 +1,7 @@
 import { schema } from '@atlas/db';
 import { createTestDb } from '@atlas/db/testing';
 import { asc, eq } from 'drizzle-orm';
+import { strToU8, zipSync } from 'fflate';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
@@ -164,6 +165,32 @@ it('entrega o livro inteiro, em ordem, só a quem pode ler', async () => {
   expect(await (await as('bia').request(`/${id}`)).json()).toMatchObject({
     mine: false,
     sections: [{ title: 'Chapter 1' }],
+  });
+});
+
+it('o itálico de um EPUB chega até quem lê', async () => {
+  const book = zipSync({
+    'META-INF/container.xml': strToU8('<rootfile full-path="b.opf"/>'),
+    'b.opf': strToU8(
+      `<package><manifest><item id="a" href="a.html"/></manifest>
+        <spine><itemref idref="a"/></spine></package>`,
+    ),
+    'a.html': strToU8('<p>um <i>trieb</i></p><p>dois</p>'),
+  });
+  const res = await upload('ana', book, 'livro.epub');
+  const { id } = (await res.json()) as { id: string };
+  expect(await (await as('ana').request(`/${id}`)).json()).toMatchObject({
+    sections: [
+      {
+        blocks: [
+          {
+            text: 'um trieb',
+            styles: [{ style: 'italic', start: 3, end: 8 }],
+          },
+          { text: 'dois', styles: [] },
+        ],
+      },
+    ],
   });
 });
 
