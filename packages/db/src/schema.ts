@@ -264,3 +264,92 @@ export const readingPositions = pgTable(
     }).onDelete('cascade'),
   ],
 );
+
+export const mapPointKind = pgEnum('map_point_kind', [
+  'claim',
+  'argument',
+  'concept',
+  'objection',
+]);
+
+/** O mapa de um capítulo (Book Map). Cada pessoa tem um por seção. */
+export const bookMaps = pgTable(
+  'book_maps',
+  {
+    id: id(),
+    userId: userId(),
+    sourceId: sourceId(),
+    sectionId: uuid('section_id').notNull(),
+    model: text('model').notNull(),
+    /** Pontos descartados porque a citação não estava no capítulo. */
+    dropped: integer('dropped').notNull().default(0),
+    createdAt,
+  },
+  (t) => [
+    unique().on(t.userId, t.sectionId),
+    unique().on(t.sourceId, t.id),
+    foreignKey({
+      name: 'book_maps_section_fk',
+      columns: [t.sourceId, t.sectionId],
+      foreignColumns: [sections.sourceId, sections.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+/** Um ponto do mapa e o trecho que o sustenta, sempre dentro de um bloco. */
+export const bookMapPoints = pgTable(
+  'book_map_points',
+  {
+    id: id(),
+    mapId: uuid('map_id').notNull(),
+    sourceId: sourceId(),
+    position: integer('position').notNull(),
+    kind: mapPointKind('kind').notNull(),
+    /** O nome do conceito, na língua do livro. Vazio nos outros pontos. */
+    term: text('term').notNull().default(''),
+    text: text('text').notNull(),
+    blockId: uuid('block_id').notNull(),
+    startOffset: integer('start_offset').notNull(),
+    endOffset: integer('end_offset').notNull(),
+    quote: text('quote').notNull(),
+  },
+  (t) => [
+    unique().on(t.mapId, t.position),
+    foreignKey({
+      name: 'book_map_points_map_fk',
+      columns: [t.sourceId, t.mapId],
+      foreignColumns: [bookMaps.sourceId, bookMaps.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'book_map_points_block_fk',
+      columns: [t.sourceId, t.blockId],
+      foreignColumns: [blocks.sourceId, blocks.id],
+    }).onDelete('cascade'),
+    check(
+      'book_map_points_range',
+      sql`${t.startOffset} >= 0 and ${t.startOffset} < ${t.endOffset}`,
+    ),
+  ],
+);
+
+/**
+ * O que cada chamada a um modelo custou. Não aponta para o livro nem para o mapa:
+ * apagar um deles não devolve o dinheiro.
+ */
+export const aiUsage = pgTable(
+  'ai_usage',
+  {
+    id: id(),
+    userId: userId(),
+    model: text('model').notNull(),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    /** Milionésimos de dólar. Durante a chamada, guarda o máximo que ela pode custar. */
+    costMicros: integer('cost_micros').notNull(),
+    createdAt,
+  },
+  (t) => [
+    index().on(t.userId, t.createdAt),
+    check('ai_usage_cost', sql`${t.costMicros} >= 0`),
+  ],
+);

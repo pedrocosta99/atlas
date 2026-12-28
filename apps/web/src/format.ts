@@ -19,3 +19,7 @@ export const languageOptions = (current: string | null) =>
 
 const percentages = new Intl.NumberFormat('en', { style: 'percent' });
 export const percent = (value: number) => percentages.format(value);
+
+/** Um valor em dólares. Abaixo de um centavo, não finge precisão. */
+export const dollars = (value: number) =>
+  value < 0.01 ? 'less than $0.01' : `$${value.toFixed(2)}`;

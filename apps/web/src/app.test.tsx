@@ -408,6 +408,100 @@ describe('leitura', () => {
     expect(await screen.findByRole('img', { name: 'Read' })).toBeTruthy();
   });
 
+  describe('mapa do capítulo', () => {
+    const OFFER = { model: 'Claude', costUsd: 0.031 };
+    const POINT = {
+      id: 'p1',
+      kind: 'concept',
+      term: 'das Unheimliche',
+      text: 'What was once familiar.',
+      blockId: 'b2',
+      quote: 'dois',
+    };
+    const MAPPED = {
+      map: { dropped: 1, points: [POINT] },
+      offer: OFFER,
+      obstacle: null,
+    };
+    const url = '/api/sources/freud/sections/s1/map';
+    const openMap = async (book: Book, routes: typeof api.routes) => {
+      openBook(book, routes);
+      fireEvent.click(await screen.findByRole('tab', { name: 'Map' }));
+    };
+
+    it('mostra o custo antes, faz o mapa e leva ao trecho', async () => {
+      let made = false;
+      let finish = () => {};
+      await openMap(BOOK, {
+        '/api/sources/freud/maps': () => Response.json(made ? ['s1'] : []),
+        [url]: () =>
+          Response.json(
+            made ? MAPPED : { map: null, offer: OFFER, obstacle: null },
+          ),
+        [`POST ${url}`]: async () => {
+          await new Promise<void>((resolve) => (finish = resolve));
+          made = true;
+          return Response.json(MAPPED, { status: 201 });
+        },
+      });
+      expect(await screen.findByText(/for about \$0\.03/)).toBeTruthy();
+      fireEvent.click(await button('Map this chapter'));
+      expect(await screen.findByText(/Reading the chapter/)).toBeTruthy();
+
+      // Sair da aba e voltar não oferece pagar de novo.
+      fireEvent.click(screen.getByRole('tab', { name: 'Notes' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Map' }));
+      expect(await screen.findByText(/Reading the chapter/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /map/i })).toBeNull();
+
+      finish();
+      expect(await screen.findByText(/1 point was left out/)).toBeTruthy();
+      scrolled.mockClear();
+      fireEvent.click(await button('dois'));
+      expect(scrolled).toHaveBeenCalledOnce();
+    });
+
+    it('numa subseção, continua com o mapa do capítulo em volta', async () => {
+      const [first, second] = BOOK.sections;
+      await openMap(
+        {
+          ...BOOK,
+          sections: [
+            { ...second!, id: 's0', title: 'Capítulo', blocks: [] },
+            { ...first!, level: 2 },
+          ],
+        },
+        {
+          '/api/sources/freud/maps': () => Response.json(['s0']),
+          '/api/sources/freud/sections/s0/map': () => Response.json(MAPPED),
+        },
+      );
+      expect(await screen.findByText('das Unheimliche')).toBeTruthy();
+    });
+
+    it('explica quando não dá e quando falha', async () => {
+      let obstacle: string | null = null;
+      await openMap(BOOK, {
+        '/api/sources/freud/maps': () => Response.json([]),
+        [url]: () =>
+          Response.json({
+            map: null,
+            offer: obstacle ? null : OFFER,
+            obstacle,
+          }),
+        [`POST ${url}`]: () => {
+          obstacle = 'limit_reached';
+          return Response.json({ error: 'model_failed' }, { status: 502 });
+        },
+      });
+      fireEvent.click(await button('Map this chapter'));
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toContain('didn’t work');
+      expect(await screen.findByText(/this month’s limit/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /map/i })).toBeNull();
+    });
+  });
+
   it('avisa quando o livro não existe ou não é mais compartilhado', async () => {
     open(
       {

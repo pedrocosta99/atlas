@@ -9,8 +9,9 @@ import {
   setByAuthor,
   setSectionRead,
 } from './api.ts';
+import { ChapterMapPanel } from './chapter-map.tsx';
 
-const TABS = ['Notes', 'Reading', 'Links'] as const;
+const TABS = ['Notes', 'Reading', 'Map', 'Links'] as const;
 type Tab = (typeof TABS)[number];
 
 interface Props {
@@ -19,9 +20,17 @@ interface Props {
   section: Section | undefined;
   onGoTo: (highlight: Highlight) => void;
   onRemove: (id: string) => void;
+  onGoToBlock: (blockId: string) => void;
 }
 
-export function Study({ book, reading, section, onGoTo, onRemove }: Props) {
+export function Study({
+  book,
+  reading,
+  section,
+  onGoTo,
+  onRemove,
+  onGoToBlock,
+}: Props) {
   const [tab, setTab] = useState<Tab>('Reading');
   return (
     <aside className="study" aria-label="Study">
@@ -50,6 +59,13 @@ export function Study({ book, reading, section, onGoTo, onRemove }: Props) {
             Related passages from other authors, and from your own notes, will
             appear here. They come in a later step.
           </p>
+        )}
+        {tab === 'Map' && section && (
+          <ChapterMapPanel
+            book={book}
+            section={section}
+            onGoToBlock={onGoToBlock}
+          />
         )}
         {tab === 'Reading' && (
           <>

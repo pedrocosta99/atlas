@@ -1,0 +1,28 @@
+{
+  "name": "@atlas/ai",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "eval:book-map": "node --env-file-if-exists=../../.env evals/book-map.ts"
+  },
+  "devDependencies": {
+    "@atlas/rag": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.129",
+    "@ai-sdk/google": "^4.0.149",
+    "ai": "^7.1.21",
+    "zod": "^4.6.7"
+  }
+}

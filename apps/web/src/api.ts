@@ -150,3 +150,50 @@ export const savePosition = (sourceId: string, blockId: string) =>
     // O pedido termina mesmo se a pessoa fechar a aba.
     keepalive: true,
   });
+
+export interface MapPoint {
+  id: string;
+  kind: 'claim' | 'argument' | 'concept' | 'objection';
+  /** O nome do conceito, na língua do livro. Vazio nos outros pontos. */
+  term: string;
+  text: string;
+  blockId: string;
+  quote: string;
+}
+
+export interface BookMap {
+  /** Pontos descartados porque a citação não estava no texto. */
+  dropped: number;
+  points: MapPoint[];
+}
+
+export interface ChapterMap {
+  map: BookMap | null;
+  /** O que custaria fazer o mapa agora, ou nulo se não der. */
+  offer: { model: string; costUsd: number } | null;
+  obstacle:
+    | 'not_configured'
+    | 'not_by_author'
+    | 'too_short'
+    | 'too_long'
+    | 'limit_reached'
+    | null;
+}
+
+const mapPath = (sourceId: string, sectionId: string) =>
+  `/api/sources/${sourceId}/sections/${sectionId}/map`;
+
+/** As seções do livro que já têm mapa. */
+export const listMaps = (sourceId: string) =>
+  json<string[]>(`/api/sources/${sourceId}/maps`);
+
+export const getChapterMap = (sourceId: string, sectionId: string) =>
+  json<ChapterMap>(mapPath(sourceId, sectionId));
+
+export const makeChapterMap = (sourceId: string, sectionId: string) =>
+  json<Pick<ChapterMap, 'map'>>(mapPath(sourceId, sectionId), {
+    method: 'POST',
+  });
+
+export const deleteChapterMap = (sourceId: string, sectionId: string) =>
+  request(mapPath(sourceId, sectionId), { method: 'DELETE' });

@@ -147,6 +147,17 @@ function OpenBook({ book, reading }: { book: Book; reading: Reading }) {
     setDrawer(null);
   };
 
+  const goToBlock = (blockId: string) => {
+    const block = findBlock(blockId);
+    block?.scrollIntoView({ block: 'center' });
+    // Mostra por um instante qual parágrafo sustenta o ponto do mapa.
+    block?.animate?.(
+      { backgroundColor: ['var(--mark)', 'transparent'] },
+      { duration: 2000, easing: 'ease-in' },
+    );
+    setDrawer(null);
+  };
+
   return (
     <div className="reader" data-drawer={drawer}>
       <header>
@@ -196,6 +207,7 @@ function OpenBook({ book, reading }: { book: Book; reading: Reading }) {
         section={current}
         onGoTo={goToHighlight}
         onRemove={highlights.remove}
+        onGoToBlock={goToBlock}
       />
       {drawer && (
         <button

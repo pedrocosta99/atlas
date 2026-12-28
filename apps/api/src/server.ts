@@ -1,3 +1,4 @@
+import { connect, modelInfo } from '@atlas/ai';
 import { createDb } from '@atlas/db';
 import { serve } from '@hono/node-server';
 
@@ -14,6 +15,12 @@ const app = createApp({
   auth: createAuth(db, config.auth),
   allowedEmails: config.auth.allowedEmails,
   webDir: config.webDir,
+  ai: config.ai && {
+    id: config.ai.model,
+    info: modelInfo(config.ai.model),
+    model: connect(config.ai.model, config.ai.apiKey),
+    monthlyLimitUsd: config.ai.monthlyLimitUsd,
+  },
 });
 
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
