@@ -196,8 +196,8 @@ Construir:
 - [x] `infra/docker-compose.yml` com a imagem `pgvector/pgvector` e Drizzle com a primeira migration.
 - [x] Hono com `/health` e login com Better Auth + Google OAuth e allowlist de e-mails (ADR 0002).
 - [x] React com tela de login, servido pelo próprio Hono em produção.
-- [ ] Dockerfile multi-stage e deploy no Cloud Run com `min-instances=0`.
-- [ ] GitHub Actions: lint e testes no PR, deploy no merge para `main` (Workload Identity Federation, sem chave JSON).
+- [x] Dockerfile multi-stage e deploy no Cloud Run com `min-instances=0`.
+- [x] GitHub Actions: lint e testes no PR, deploy no merge para `main` (Workload Identity Federation, sem chave JSON).
 - [ ] Orçamento e alertas da seção 2.
 
 Prática treinada: entrega contínua desde o dia 1.
@@ -207,7 +207,7 @@ Pronto quando: a URL do Cloud Run abre, você faz login, e um PR que quebra o te
 ### Marco 1 · Ler textos no Atlas
 
 Construir:
-- [ ] Interface em inglês (a tela de login está em português).
+- [x] Interface em inglês.
 - [ ] Upload de EPUB, texto puro e PDF com texto selecionável para o Cloud Storage, com tabela de fontes e status.
 - [ ] Extração do texto com seções e um **endereço estável para cada trecho**, do qual dependem citações, notas e ligações.
 - [ ] Tela de leitura: o texto primeiro, com as abas Notes, Reading e Links, e volta para onde a pessoa parou.
@@ -219,9 +219,15 @@ Prática treinada: preparar bem os dados antes de usar IA.
 Ferramentas: Cloud Storage, Drizzle, CASL, TanStack Router.
 Pronto quando: você lê um livro inteiro no Atlas, fecha e volta ao mesmo ponto com os destaques no lugar.
 
-### Marco 2 · Trechos relacionados, medidos
+### Marco 2 · Mapa do livro e trechos relacionados, medidos
 
-Construir:
+Construir, primeiro o mapa do livro (Book Map):
+- [ ] Mapa por capítulo com saída estruturada: tese, argumentos, conceitos e objeções, cada ponto ligado a um trecho. O código confere se o trecho citado existe no texto.
+- [ ] Custo estimado antes de gerar, e mapa do livro inteiro montado a partir dos capítulos.
+- [ ] Edição do mapa, guardado como artefato.
+- [ ] Eval do mapa: rotular pontos à mão 🎓. O trecho sustenta o que o ponto diz?
+
+Depois, os trechos relacionados:
 - [ ] **Gabarito escrito por você antes da busca** 🎓: cerca de 15 trechos que você conhece bem em `evals/datasets/ligacoes.jsonl`, cada um com os trechos que o Atlas deveria achar. Inclua casos entre línguas e casos sem nenhuma ligação boa.
 - [ ] Registro de modelos por papel (`packages/ai/src/models.ts`) e tabela `usage` com tokens e custo.
 - [ ] Langfuse via OpenTelemetry com `userId` e versão do prompt em cada trace.
@@ -260,6 +266,7 @@ Construir:
 - [ ] Citações clicáveis que abrem o trecho, e "não encontrei" quando a biblioteca não cobre.
 - [ ] Markdown das respostas sem HTML cru, para evitar XSS.
 - [ ] Botão de feedback ligado ao trace do Langfuse.
+- [ ] **Explain It Back:** a pessoa explica um conceito, e o Atlas mostra o que acertou, faltou ou misturou, com trechos. Só no tier pago.
 - [ ] Eval com LLM juiz: a resposta está apoiada nos trechos citados? Rotule 20 respostas à mão e meça quanto o juiz concorda com você. Inclua perguntas fora do escopo e tentativas de prompt injection.
 - [ ] **Comparação de modelos** Gemini e Claude, com custo por resposta correta e um ADR com os números.
 
@@ -270,7 +277,7 @@ Pronto quando: toda resposta cita a fonte, e o ADR tem uma tabela de custo por a
 ### Marco 5 · Artefatos com um agente
 
 Construir:
-- [ ] Rascunho de artefatos com citações: comparação entre autores, resumo de um conceito, mapa de conceitos.
+- [ ] Rascunho de artefatos com citações: comparação entre autores, resumo de um conceito, mapa de conceitos (o mapa do livro já existe desde o Marco 2).
 - [ ] Editor: a pessoa revisa e guarda. O artefato pronto também é achado e ligado.
 - [ ] Tools tipadas com Zod e loop do agente com `stopWhen`; erros voltam como resultado da tool, nunca engolidos.
 - [ ] Nada é salvo ou alterado na biblioteca sem a aprovação da pessoa.

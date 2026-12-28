@@ -9,6 +9,7 @@ const env = {
   GOOGLE_CLIENT_ID: 'id',
   GOOGLE_CLIENT_SECRET: 'secret',
   AUTH_ALLOWED_EMAILS: 'ana@example.com',
+  FILES_DIR: '/tmp/atlas',
 };
 
 describe('loadConfig', () => {
@@ -29,6 +30,12 @@ describe('loadConfig', () => {
 
   it.each(Object.keys(env))('exige %s', (name) => {
     expect(() => loadConfig({ ...env, [name]: '' })).toThrow(name);
+  });
+
+  it('prefere o bucket à pasta', () => {
+    expect(loadConfig({ ...env, FILES_BUCKET: 'atlas' }).files).toEqual({
+      bucket: 'atlas',
+    });
   });
 
   it('normaliza a lista de e-mails', () => {

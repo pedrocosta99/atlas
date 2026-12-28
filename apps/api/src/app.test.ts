@@ -54,7 +54,12 @@ function appWith({ emails = [INVITED], webDir }: AppOptions) {
     googleClientSecret: 'client-secret',
     allowedEmails,
   });
-  return createApp({ auth, allowedEmails, webDir });
+  // Os testes daqui não enviam arquivos; ver sources.test.ts.
+  const files = {
+    save: () => Promise.reject(new Error('não usado')),
+    delete: () => Promise.reject(new Error('não usado')),
+  };
+  return createApp({ db, files, auth, allowedEmails, webDir });
 }
 type App = ReturnType<typeof appFor>;
 
@@ -149,6 +154,7 @@ it('sem login, qualquer rota de /api responde 401', async () => {
   const app = appFor(INVITED);
   expect((await me(app)).status).toBe(401);
   expect((await app.request('/api/nao-existe')).status).toBe(401);
+  expect((await app.request('/api/sources')).status).toBe(401);
 });
 
 it('quem está na lista entra, mesmo com maiúsculas no e-mail', async () => {
@@ -201,6 +207,15 @@ it('serve a tela com uma política que bloqueia scripts de fora', async () => {
     const csp = res.headers.get('content-security-policy');
     expect(csp).toContain("default-src 'self'");
     expect(csp).not.toContain('unsafe-inline');
+
+    // O endereço de um livro abre a mesma página; um da API errado, não.
+    const app = appWith({ webDir });
+    expect(await (await app.request('/read/1')).text()).toBe('<h1>Atlas</h1>');
+    expect((await app.request('/outro')).status).toBe(404);
+    const { cookie } = await login(app, INVITED);
+    const missing = await app.request('/api/outro', { headers: { cookie } });
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toEqual({ error: 'not_found' });
   } finally {
     await rm(webDir, { recursive: true });
   }

@@ -53,7 +53,8 @@ jobs:
             --env BETTER_AUTH_URL=http://localhost:8080 \
             --env BETTER_AUTH_SECRET=valor-de-teste-do-ci-com-32-caracteres \
             --env GOOGLE_CLIENT_ID=ci --env GOOGLE_CLIENT_SECRET=ci \
-            --env AUTH_ALLOWED_EMAILS=ci@example.com atlas
+            --env AUTH_ALLOWED_EMAILS=ci@example.com \
+            --env FILES_BUCKET=ci atlas
           curl --fail --silent --retry 10 --retry-delay 1 --retry-all-errors http://localhost:8080/health
           curl --fail --silent http://localhost:8080/ | grep --quiet '<div id="root">'
       - if: failure()

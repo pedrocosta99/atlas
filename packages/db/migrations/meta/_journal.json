@@ -15,6 +15,20 @@
       "when": 1798155522398,
       "tag": "0001_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798423267603,
+      "tag": "0002_library",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798423980105,
+      "tag": "0003_section_by_author",
+      "breakpoints": true
     }
   ]
 }

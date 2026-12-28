@@ -21,7 +21,7 @@ You are reading Freud on repetition in *Beyond the Pleasure Principle*. You sele
 1. **The text comes first.** The main screen is the text, with tabs for Notes, Reading and Links. Calm and book-like: good typography, few buttons.
 2. **Atlas suggests, the person decides.** A **suggestion** says briefly why it was made, and only becomes a **link** when accepted.
 3. **Every claim leads to its source.** A citation opens the text at the exact place.
-4. **The original wording is never replaced.** Translations appear beside it, on request.
+4. **The original is never replaced.** Atlas keeps the original file and the full text. Translations and summaries appear beside it, never instead of it.
 5. **It is always clear who is speaking:** an author, you, the AI or a website.
 6. **Private by default.** Each item can be shared with invited people. Sharing a text never shares the notes on it.
 
@@ -34,11 +34,15 @@ One complete path, for one person:
 3. Write a note linked to that passage.
 4. Save the link as a concept, and open it later to see everywhere it appears.
 
-**Later, in this order:** chat with citations, **artifacts**, web search and sharing.
+**Alongside it:** the **Book Map**, the first AI feature, comes right after reading.
+
+**Later, in this order:** chat with citations and **Explain It Back**, other **artifacts**, web search and sharing.
 
 ## How it behaves
 
 - **Concept page:** what each author says, what you wrote and, if you added one, your own definition. A concept can have several names: *Trieb*, *drive*, *pulsion* and *pulsão* lead to the same place.
+- **Book Map:** made for one chapter or the whole book: the main claim, the arguments behind it, the key concepts and the objections the author answers. Every point leads to its passage. The person edits it and keeps it as an artifact.
+- **Explain It Back:** the person explains a concept in their own words, and Atlas shows what is right, missing or mixed up, with passages. It needs the paid tier, because it sends personal writing to the model.
 - **Notes:** may start from a passage or be free. Either kind can link to several passages and concepts.
 - **Reading record:** built from highlights, notes and sections marked as read, plus where you stopped. Time on the page does not count.
 - **Languages:** interface and AI answers in English. Texts stay in their original language (Portuguese, French, German, English), and a search crosses languages. Notes can be in any language.
@@ -52,4 +56,4 @@ One complete path, for one person:
 
 ## How we know it works
 
-The user writes an answer key before the search is built: about 15 well-known passages, each with the passages Atlas should find. Every change to the search is measured against it. Accepted and rejected suggestions can extend it later.
+The user writes an answer key before the search is built: about 15 well-known passages, each with the passages Atlas should find. Every change to the search is measured against it. For the Book Map, a sample of points is checked by hand: does the linked passage really support the point? Accepted and rejected suggestions can extend it later.

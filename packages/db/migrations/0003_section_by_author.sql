@@ -1,0 +1,1 @@
+ALTER TABLE "sections" ADD COLUMN "by_author" boolean DEFAULT true NOT NULL;

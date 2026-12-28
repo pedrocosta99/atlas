@@ -7,6 +7,8 @@ const api = 'http://localhost:8081';
 
 export default defineConfig({
   plugins: [react()],
+  // A CSP só aceita arquivos do próprio Atlas, então nada pode ir embutido no CSS.
+  build: { assetsInlineLimit: 0 },
   server: {
     port: 8080,
     strictPort: true,

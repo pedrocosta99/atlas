@@ -1,0 +1,205 @@
+import { strToU8, zipSync } from 'fflate';
+import { describe, expect, it } from 'vitest';
+
+import { extractText } from './extract.ts';
+import type { UnreadableFileError } from './types.ts';
+
+interface Book {
+  chapters: string[];
+  /** Itens da lista do sumário, com links para `0.xhtml`, `1.xhtml`... */
+  toc?: string;
+  extra?: Record<string, Uint8Array>;
+  /** Quantas vezes a ordem de leitura lista cada capítulo. */
+  repeat?: number;
+}
+
+/** Um EPUB pequeno, com os arquivos numa subpasta, como nos livros reais. */
+function epub({ chapters, toc = '', extra = {}, repeat = 1 }: Book) {
+  const items = chapters.map(
+    (_, i) =>
+      `<item id="c${i}" href="${i}.xhtml" media-type="application/xhtml+xml"/>`,
+  );
+  const files: Record<string, string> = {
+    'META-INF/container.xml':
+      '<container><rootfiles><rootfile full-path="OPS/book.opf"/></rootfiles></container>',
+    'OPS/book.opf': `<package xmlns:dc="http://purl.org/dc/elements/1.1/">
+      <metadata><dc:title>O livro &amp; o tempo</dc:title><dc:creator>Ana</dc:creator><dc:language>pt</dc:language></metadata>
+      <manifest>${items.join('')}<item id="nav" href="nav.xhtml" properties="nav"/></manifest>
+      <spine>${chapters
+        .map((_, i) => `<itemref idref="c${i}"/>`)
+        .join('')
+        .repeat(repeat)}</spine></package>`,
+    'OPS/nav.xhtml': `<nav epub:type="toc"><ol>${toc}</ol></nav>`,
+  };
+  chapters.forEach((body, i) => {
+    files[`OPS/${i}.xhtml`] =
+      `<html><head><title>x</title></head><body>${body}</body></html>`;
+  });
+  const zip: Record<string, Uint8Array> = { ...extra };
+  for (const [name, text] of Object.entries(files)) zip[name] = strToU8(text);
+  return zipSync(zip);
+}
+
+const read = (book: Book) => extractText(epub(book), 'epub');
+const blocksOf = (body: string) =>
+  read({ chapters: [body] }).sections.flatMap((s) => s.blocks);
+const reasonOf = (run: () => unknown) => {
+  try {
+    run();
+  } catch (error) {
+    return (error as UnreadableFileError).reason;
+  }
+  return 'não falhou';
+};
+
+describe('EPUB', () => {
+  it('lê título, autor e língua', () => {
+    expect(read({ chapters: ['<p>a</p>'] })).toMatchObject({
+      title: 'O livro & o tempo',
+      author: 'Ana',
+      language: 'pt',
+    });
+  });
+
+  it('o sumário define as seções, mesmo várias no mesmo arquivo', () => {
+    const { sections } = read({
+      toc: `<li><a href="0.xhtml#um">Um</a><ol><li><a href="0.xhtml#dois">Dois</a></li></ol></li>
+            <li><a href="1.xhtml">Três</a></li>`,
+      chapters: [
+        '<p>capa</p><h1 id="um">Um</h1><p>a</p><h2><a id="dois"/>Dois</h2><p>b</p>',
+        '<p>c</p>',
+      ],
+    });
+    expect(
+      sections.map((s) => [s.title, s.level, s.blocks.map((b) => b.text)]),
+    ).toEqual([
+      [null, 1, ['capa']],
+      ['Um', 1, ['Um', 'a']],
+      ['Dois', 2, ['Dois', 'b']],
+      ['Três', 1, ['c']],
+    ]);
+  });
+
+  it('sem sumário, cada arquivo é uma seção', () => {
+    const { sections } = read({
+      chapters: ['<h1>Um</h1><p>a</p>', '<p>b</p>'],
+    });
+    expect(sections.map((s) => s.title)).toEqual(['Um', null]);
+  });
+
+  it('separa os tipos de bloco e junta o que está na mesma linha', () => {
+    expect(
+      blocksOf(`<h2>Título</h2><p>Um  <em>trieb</em>\n forte.<script>x()</script></p>
+        <blockquote><p>verso um<br/>verso dois</p></blockquote>
+        <div class="footnote"><p>nota</p></div><p>fim</p>`),
+    ).toMatchObject([
+      { kind: 'heading', text: 'Título' },
+      { kind: 'paragraph', text: 'Um trieb forte.' },
+      { kind: 'quote', text: 'verso um\nverso dois' },
+      { kind: 'footnote', text: 'nota' },
+      { kind: 'paragraph', text: 'fim' },
+    ]);
+  });
+
+  it('guarda a página onde o bloco começa e tira o número do texto', () => {
+    const blocks = blocksOf(`<p>antes</p><span id="page012">[pg 012]</span>
+      <p>doze<span epub:type="pagebreak" title="13"></span> e treze</p>
+      <p><a id="Page_xiv"></a>catorze</p>`);
+    expect(blocks.map((b) => [b.text, b.page])).toEqual([
+      ['antes', null],
+      ['doze e treze', '12'],
+      ['catorze', 'xiv'],
+    ]);
+  });
+
+  it('lê uma vez só um capítulo repetido na ordem de leitura', () => {
+    const book = { chapters: ['<p>a</p>'], repeat: 3 };
+    expect(read(book).sections.flatMap((s) => s.blocks)).toHaveLength(1);
+  });
+
+  it('ignora uma marca de página perdida num texto longo', () => {
+    const blocks = blocksOf(
+      `<p><a id="Page40"></a>a</p><p>${'b '.repeat(6000)}</p>`,
+    );
+    expect(blocks.map((b) => b.page)).toEqual([null, null]);
+  });
+
+  it('separa o prefácio do tradutor, mas não o do autor', () => {
+    const { sections } = read({
+      toc: `<li><a href="0.xhtml">Translator's Preface</a><ol><li><a href="1.xhtml">I</a></li></ol></li>
+            <li><a href="2.xhtml">Preface</a></li>`,
+      chapters: ['<p>a</p>', '<p>b</p>', '<p>c</p>'],
+    });
+    expect(sections.map((s) => s.byAuthor)).toEqual([false, false, true]);
+  });
+
+  it.each<[string, () => Uint8Array, string]>([
+    ['não é um ZIP', () => strToU8('oi'), 'invalid'],
+    ['ZIP sem livro', () => zipSync({ 'a.txt': strToU8('a') }), 'invalid'],
+    ['livro sem texto', () => epub({ chapters: ['<img/>'] }), 'empty'],
+    [
+      'ZIP que cresce demais ao abrir',
+      () =>
+        epub({
+          chapters: ['<p>a</p>'],
+          extra: { 'OPS/bomba.html': new Uint8Array(21 * 1024 * 1024) },
+        }),
+      'too_large',
+    ],
+    [
+      'capítulo cifrado',
+      () =>
+        epub({
+          chapters: ['<p>a</p>'],
+          extra: {
+            'META-INF/encryption.xml': strToU8(
+              '<e:CipherReference URI="OPS/0.xhtml"/>',
+            ),
+          },
+        }),
+      'protected',
+    ],
+    [
+      'HTML aninhado demais',
+      () => epub({ chapters: ['<div>'.repeat(200_000)] }),
+      'invalid',
+    ],
+  ])('recusa: %s', (_, bytes, reason) => {
+    expect(reasonOf(() => extractText(bytes(), 'epub'))).toBe(reason);
+  });
+});
+
+describe('texto puro', () => {
+  const plain = (text: string) => extractText(strToU8(text), 'text').sections;
+
+  it('separa parágrafos e capítulos', () => {
+    const sections = plain(
+      'início\r\n\r\nChapter 1\r\n\r\numa\r\nlinha\n\nfim',
+    );
+    expect(sections.map((s) => [s.title, s.blocks.map((b) => b.text)])).toEqual(
+      [
+        [null, ['início']],
+        ['Chapter 1', ['Chapter 1', 'uma linha', 'fim']],
+      ],
+    );
+  });
+
+  it('tira o aviso do Project Gutenberg', () => {
+    const [section] = plain(
+      'aviso\n\n*** START OF THE BOOK ***\n\ntexto\n\n*** END OF THE BOOK ***\n\nlicença',
+    );
+    expect(section?.blocks.map((b) => b.text)).toEqual(['texto']);
+  });
+
+  it('lê arquivos antigos do Windows', () => {
+    const { sections } = extractText(
+      Uint8Array.from([112, 117, 108, 115, 227, 111]),
+      'text',
+    );
+    expect(sections[0]?.blocks[0]?.text).toBe('pulsão');
+  });
+
+  it('recusa um arquivo vazio', () => {
+    expect(reasonOf(() => plain(' \n\n '))).toBe('empty');
+  });
+});

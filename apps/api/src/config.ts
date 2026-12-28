@@ -9,11 +9,15 @@ export interface AuthConfig {
   allowedEmails: ReadonlySet<string>;
 }
 
+/** Onde ficam os arquivos originais: um bucket na nuvem ou uma pasta no computador. */
+export type FilesConfig = { bucket: string } | { dir: string };
+
 export interface Config {
   port: number;
   databaseUrl: string;
   /** Pasta com o build do React (`WEB_DIR`). Só em produção. */
   webDir: string | undefined;
+  files: FilesConfig;
   auth: AuthConfig;
 }
 
@@ -28,8 +32,16 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     port,
     databaseUrl: readDatabaseUrl(env),
     webDir: env.WEB_DIR || undefined,
+    files: loadFilesConfig(env),
     auth: loadAuthConfig(env),
   };
+}
+
+function loadFilesConfig(env: NodeJS.ProcessEnv): FilesConfig {
+  if (env.FILES_BUCKET) return { bucket: env.FILES_BUCKET };
+  if (env.FILES_DIR) return { dir: env.FILES_DIR };
+  // Sem padrão: no Cloud Run, uma pasta some quando o serviço desliga.
+  throw new Error('Defina FILES_BUCKET ou FILES_DIR');
 }
 
 function loadAuthConfig(env: NodeJS.ProcessEnv): AuthConfig {

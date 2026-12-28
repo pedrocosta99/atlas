@@ -10,6 +10,9 @@ coverage/
 !.env.example
 .claude/settings.local.json
 
+# arquivos enviados em dev
+.data/
+
 # sistema
 .DS_Store
 *.log

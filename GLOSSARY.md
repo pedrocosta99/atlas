@@ -44,6 +44,14 @@ _Avoid_: Reference, relation
 A study piece drafted with Atlas, then edited and kept by a person, such as a comparison between authors or a concept summary.
 _Avoid_: Output, generation
 
+**Book Map**:
+An **Artifact** that lays out the argument of a **Source**, chapter by chapter, with a **Passage** behind every point.
+_Avoid_: Summary, outline
+
+**Explain It Back**:
+An exercise in which a person explains a **Concept** in their own words and Atlas compares it with **Passages**.
+_Avoid_: Quiz, test
+
 ### Access
 
 **Private**:

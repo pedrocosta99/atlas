@@ -14,6 +14,6 @@ await build({
   external: ['pg-native'],
   // Dependências antigas ainda usam require(), que não existe em módulos ES.
   banner: {
-    js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);",
+    js: "import { createRequire as nodeRequire } from 'node:module'; const require = nodeRequire(import.meta.url);",
   },
 });
