@@ -222,9 +222,9 @@ Pronto quando: você lê um livro inteiro no Atlas, fecha e volta ao mesmo ponto
 ### Marco 2 · Mapa do livro e trechos relacionados, medidos
 
 Construir, primeiro o mapa do livro (Book Map):
-- [ ] Mapa por capítulo com saída estruturada: tese, argumentos, conceitos e objeções, cada ponto ligado a um trecho. O código confere se o trecho citado existe no texto.
+- [x] Mapa por capítulo com saída estruturada: tese, argumentos, conceitos e objeções, cada ponto ligado a um trecho. O código confere se o trecho citado existe no texto.
 - [ ] Custo estimado antes de gerar, e mapa do livro inteiro montado a partir dos capítulos.
-- [ ] Edição do mapa, guardado como artefato.
+- [x] Edição do mapa: corrigir, apagar e escrever pontos a partir de um trecho.
 - [ ] Eval do mapa: rotular pontos à mão 🎓. O trecho sustenta o que o ponto diz?
 
 Depois, os trechos relacionados:

@@ -11,6 +11,7 @@ import {
   updateSource,
   uploadSource,
 } from './api.ts';
+import { field } from './form.ts';
 import { SignOut } from './app.tsx';
 import { languageName, languageOptions, percent } from './format.ts';
 import { useSession } from './session.ts';
@@ -310,9 +311,4 @@ function Details({ source, onClose }: { source: Source; onClose: () => void }) {
       )}
     </form>
   );
-}
-
-function field(form: FormData, name: string): string {
-  const value = form.get(name);
-  return typeof value === 'string' ? value.trim() : '';
 }

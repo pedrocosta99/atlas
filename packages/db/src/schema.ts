@@ -312,9 +312,12 @@ export const bookMapPoints = pgTable(
     startOffset: integer('start_offset').notNull(),
     endOffset: integer('end_offset').notNull(),
     quote: text('quote').notNull(),
+    /** Escrito ou corrigido pela pessoa: um mapa novo não apaga. */
+    yours: boolean('yours').notNull().default(false),
   },
   (t) => [
-    unique().on(t.mapId, t.position),
+    // Pode repetir: os pontos da pessoa ficam onde estavam quando o mapa é refeito.
+    index().on(t.mapId, t.position),
     foreignKey({
       name: 'book_map_points_map_fk',
       columns: [t.sourceId, t.mapId],

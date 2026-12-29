@@ -28,6 +28,9 @@ export interface Ai {
 // Menos que isso é uma folha de rosto; mais que isso passa do que foi testado.
 const MIN_LETTERS = 500;
 const MAX_LETTERS = 250_000;
+// Folga para três frases longas; a tela usa os mesmos limites.
+const MAX_POINT_LENGTH = 2000;
+const MAX_TERM_LENGTH = 200;
 
 type Obstacle =
   | 'not_configured'
@@ -101,12 +104,39 @@ export function bookMapRoutes(db: Db, ai: Ai | undefined) {
         text: bookMapPoints.text,
         blockId: bookMapPoints.blockId,
         quote: bookMapPoints.quote,
+        yours: bookMapPoints.yours,
       })
       .from(bookMapPoints)
+      .innerJoin(blocks, eq(blocks.id, bookMapPoints.blockId))
       .where(eq(bookMapPoints.mapId, id))
-      .orderBy(asc(bookMapPoints.position));
+      // Um ponto da pessoa divide a posição com outro: aí vale a ordem do livro.
+      .orderBy(
+        asc(bookMapPoints.position),
+        asc(blocks.position),
+        asc(bookMapPoints.startOffset),
+        asc(bookMapPoints.id),
+      );
     return { ...details, points };
   }
+
+  /** Quem perdeu o acesso ao livro também não mexe no mapa dele. */
+  const editableMaps = (userId: string) => {
+    const { allowed, readableBookMaps } = accessFor(db, userId);
+    return and(allowed('update', 'BookMap'), readableBookMaps());
+  };
+
+  const ownPoint = (userId: string, params: { id: string; pointId: string }) =>
+    and(
+      eq(bookMapPoints.id, toUuid(params.pointId)),
+      eq(bookMapPoints.sourceId, toUuid(params.id)),
+      inArray(
+        bookMapPoints.mapId,
+        db
+          .select({ id: bookMaps.id })
+          .from(bookMaps)
+          .where(editableMaps(userId)),
+      ),
+    );
 
   const spentThisMonth = async (tx: Pick<Db, 'select'>, userId: string) => {
     const [row] = await tx
@@ -157,21 +187,24 @@ export function bookMapRoutes(db: Db, ai: Ai | undefined) {
       .set({ ...usage, costMicros: costInMicros(info, usage) })
       .where(eq(aiUsage.id, usageId));
 
+  /** Troca os pontos do modelo e mantém os que a pessoa escreveu ou corrigiu. */
   const save = (userId: string, at: Address, model: string, map: BookMap) =>
     db.transaction(async (tx) => {
-      await tx
-        .delete(bookMaps)
-        .where(
-          and(
-            eq(bookMaps.userId, userId),
-            eq(bookMaps.sectionId, at.sectionId),
-          ),
-        );
+      const made = { model, dropped: map.dropped, createdAt: new Date() };
       const [row] = await tx
         .insert(bookMaps)
-        .values({ ...at, userId, model, dropped: map.dropped })
+        .values({ ...at, userId, ...made })
+        .onConflictDoUpdate({
+          target: [bookMaps.userId, bookMaps.sectionId],
+          set: made,
+        })
         .returning({ id: bookMaps.id });
       if (!row) throw new Error('O mapa não foi gravado');
+      await tx
+        .delete(bookMapPoints)
+        .where(
+          and(eq(bookMapPoints.mapId, row.id), eq(bookMapPoints.yours, false)),
+        );
       await tx.insert(bookMapPoints).values(
         map.points.map((point, position) => ({
           mapId: row.id,
@@ -252,6 +285,85 @@ export function bookMapRoutes(db: Db, ai: Ai | undefined) {
     return c.json({ map: await findMap(userId, at) }, 201);
   });
 
+  /** Um ponto escrito pela pessoa, com um trecho que ela selecionou no capítulo. */
+  app.post('/:id/sections/:sectionId/map/points', async (c) => {
+    const body: unknown = await c.req.json().catch(() => null);
+    const point = readPoint(body);
+    const passage = readPassage(body);
+    if (!point || !passage) return c.json({ error: 'invalid' }, 400);
+    const userId = c.get('user').id;
+    const at = addressOf(c.req.param());
+    const chapter = await findChapter(userId, at);
+    const block = chapter?.paragraphs.find(({ id }) => id === passage.blockId);
+    if (!block) return c.json({ error: 'not_found' }, 404);
+    // O texto vale o do banco. O que a tela mandou só confirma o endereço.
+    const { startOffset, endOffset, quote } = passage;
+    if (
+      endOffset > block.text.length ||
+      block.text.slice(startOffset, endOffset) !== quote
+    ) {
+      return c.json({ error: 'text_mismatch' }, 409);
+    }
+    const [map] = await db
+      .select({ id: bookMaps.id })
+      .from(bookMaps)
+      .where(and(eq(bookMaps.sectionId, at.sectionId), editableMaps(userId)));
+    if (!map) return c.json({ error: 'not_found' }, 404);
+    // Entra depois do último ponto do mesmo tipo que vem antes no livro.
+    const places = new Map(chapter?.paragraphs.map(({ id }, i) => [id, i]));
+    const place = places.get(block.id) ?? 0;
+    const before = (
+      await db
+        .select()
+        .from(bookMapPoints)
+        .where(
+          and(
+            eq(bookMapPoints.mapId, map.id),
+            eq(bookMapPoints.kind, point.kind),
+          ),
+        )
+    ).filter((other) => {
+      const otherPlace = places.get(other.blockId) ?? 0;
+      return otherPlace === place
+        ? other.startOffset <= startOffset
+        : otherPlace < place;
+    });
+    const position = Math.max(-1, ...before.map((other) => other.position));
+    const [added] = await db
+      .insert(bookMapPoints)
+      .values({
+        ...point,
+        ...passage,
+        mapId: map.id,
+        sourceId: at.sourceId,
+        position,
+        yours: true,
+      })
+      .returning({ id: bookMapPoints.id });
+    return c.json(added, 201);
+  });
+
+  app.patch('/:id/map-points/:pointId', async (c) => {
+    const point = readPoint(await c.req.json().catch(() => null));
+    if (!point) return c.json({ error: 'invalid' }, 400);
+    const [changed] = await db
+      .update(bookMapPoints)
+      .set({ ...point, yours: true })
+      .where(ownPoint(c.get('user').id, c.req.param()))
+      .returning({ id: bookMapPoints.id });
+    if (!changed) return c.json({ error: 'not_found' }, 404);
+    return c.json(changed);
+  });
+
+  app.delete('/:id/map-points/:pointId', async (c) => {
+    const [deleted] = await db
+      .delete(bookMapPoints)
+      .where(ownPoint(c.get('user').id, c.req.param()))
+      .returning({ id: bookMapPoints.id });
+    if (!deleted) return c.json({ error: 'not_found' }, 404);
+    return c.body(null, 204);
+  });
+
   app.delete('/:id/sections/:sectionId/map', async (c) => {
     const at = addressOf(c.req.param());
     const [deleted] = await db
@@ -280,6 +392,41 @@ const addressOf = (params: { id: string; sectionId: string }): Address => ({
   sourceId: toUuid(params.id),
   sectionId: toUuid(params.sectionId),
 });
+
+/** O que a pessoa pode escrever num ponto. O trecho vem à parte e não muda depois. */
+function readPoint(body: unknown) {
+  const input = (body ?? {}) as Record<string, unknown>;
+  const kind = schema.mapPointKind.enumValues.find((k) => k === input.kind);
+  if (!kind || typeof input.text !== 'string') return undefined;
+  const text = input.text.trim();
+  if (!text || text.length > MAX_POINT_LENGTH) return undefined;
+  if (kind !== 'concept') return { kind, text, term: '' };
+  if (typeof input.term !== 'string') return undefined;
+  const term = input.term.trim();
+  if (!term || term.length > MAX_TERM_LENGTH) return undefined;
+  return { kind, text, term };
+}
+
+function readPassage(body: unknown) {
+  const { blockId, startOffset, endOffset, quote } = (body ?? {}) as Record<
+    string,
+    unknown
+  >;
+  if (
+    typeof blockId !== 'string' ||
+    typeof quote !== 'string' ||
+    !quote.trim() ||
+    typeof startOffset !== 'number' ||
+    typeof endOffset !== 'number' ||
+    !Number.isInteger(startOffset) ||
+    !Number.isInteger(endOffset) ||
+    startOffset < 0 ||
+    startOffset >= endOffset
+  ) {
+    return undefined;
+  }
+  return { blockId: toUuid(blockId), startOffset, endOffset, quote };
+}
 
 function obstacleIn(
   { paragraphs }: Chapter,

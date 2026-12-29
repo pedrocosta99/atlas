@@ -43,6 +43,13 @@
       "when": 1798486516347,
       "tag": "0005_book_maps",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798550510357,
+      "tag": "0006_map_edits",
+      "breakpoints": true
     }
   ]
 }

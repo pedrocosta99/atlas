@@ -2,6 +2,7 @@ import { modelInfo } from '@atlas/ai';
 import { fakeModel } from '@atlas/ai/testing';
 import { schema } from '@atlas/db';
 import { createTestDb } from '@atlas/db/testing';
+import { like } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
@@ -54,8 +55,17 @@ const path = (chapter = 0) => `/${book}/sections/${chapters[chapter]}/map`;
 const make = (who: string, ai?: Ai, chapter = 0) =>
   as(who, ai).request(path(chapter), { method: 'POST' });
 
+interface MapPoint {
+  id: string;
+  kind: string;
+  term: string;
+  text: string;
+  quote: string;
+  blockId: string;
+  yours: boolean;
+}
 interface State {
-  map: { dropped: number; points: { quote: string; blockId: string }[] } | null;
+  map: { dropped: number; points: MapPoint[] } | null;
   offer: { model: string; costUsd: number } | null;
   obstacle: string | null;
 }
@@ -204,6 +214,148 @@ it('diz por que um capítulo não pode ter mapa, sem chamar o modelo', async () 
   expect((await see('ana', ai)).obstacle).toBe('not_by_author');
   expect((await make('ana', ai)).status).toBe(409);
   expect(ai.model.doGenerateCalls).toHaveLength(0);
+});
+
+const send = (who: string, method: string, url: string, body?: unknown) =>
+  as(who).request(url, { method, body: JSON.stringify(body) });
+
+/** O trecho que a pessoa selecionaria na tela, com um ponto dela. */
+async function myPoint(quote = 'diz o autor') {
+  const [block] = await db
+    .select()
+    .from(schema.blocks)
+    .where(like(schema.blocks.text, `%${quote}%`));
+  const startOffset = block!.text.indexOf(quote);
+  return {
+    kind: 'objection',
+    text: '  My own point. ',
+    blockId: block!.id,
+    startOffset,
+    endOffset: startOffset + quote.length,
+    quote,
+  };
+}
+
+it('a pessoa corrige, escreve e apaga pontos', async () => {
+  const ai = aiWith({ points: [POINT] });
+  await make('ana', ai);
+  const [made] = (await see('ana')).map!.points;
+  expect(made?.yours).toBe(false);
+  const url = `/${book}/map-points/${made!.id}`;
+
+  const concept = { kind: 'concept', term: ' Wunsch ', text: 'A wish.' };
+  expect((await send('ana', 'PATCH', url, concept)).status).toBe(200);
+  const added = await send('ana', 'POST', `${path()}/points`, await myPoint());
+  expect(added.status).toBe(201);
+  const { points } = (await see('ana')).map!;
+  // A tela separa os pontos por tipo.
+  points.sort((a, b) => a.kind.localeCompare(b.kind));
+  expect(points).toMatchObject([
+    { ...concept, term: 'Wunsch', quote: QUOTE, yours: true },
+    { kind: 'objection', text: 'My own point.', term: '', yours: true },
+  ]);
+
+  expect((await send('ana', 'DELETE', url)).status).toBe(204);
+  expect((await send('ana', 'DELETE', url)).status).toBe(404);
+  expect((await see('ana')).map?.points).toHaveLength(1);
+});
+
+it('um ponto novo entra na ordem do livro', async () => {
+  const argument = { ...POINT, kind: 'argument' as const };
+  const points = [
+    { ...argument, text: 'First.' },
+    { ...argument, text: 'Third.', quote: 'texto texto texto' },
+  ];
+  await make('ana', aiWith({ points }));
+  // O último trecho entra primeiro, para a ordem não depender de quando foi escrito.
+  for (const [quote, text] of [
+    ['o autor.', 'Second, b.'],
+    ['diz o', 'Second, a.'],
+  ] as const) {
+    const mine = { ...(await myPoint(quote)), kind: 'argument', text };
+    const res = await send('ana', 'POST', `${path()}/points`, mine);
+    expect(res.status).toBe(201);
+  }
+  const map = (await see('ana')).map!;
+  expect(map.points.map(({ text }) => text)).toEqual([
+    'First.',
+    'Second, a.',
+    'Second, b.',
+    'Third.',
+  ]);
+});
+
+it('refazer o mapa mantém o que a pessoa escreveu ou corrigiu', async () => {
+  const other = { ...POINT, kind: 'argument' as const, text: 'An argument.' };
+  const ai = aiWith({ points: [POINT, other] });
+  await make('ana', ai);
+  const [claim] = (await see('ana')).map!.points;
+  await send('ana', 'PATCH', `/${book}/map-points/${claim!.id}`, {
+    kind: 'claim',
+    text: 'My claim.',
+  });
+  await send('ana', 'POST', `${path()}/points`, await myPoint());
+
+  await make('ana', aiWith({ points: [{ ...POINT, text: 'New claim.' }] }));
+  const { points } = (await see('ana')).map!;
+  expect(points.map(({ text }) => text).sort()).toEqual([
+    'My claim.',
+    'My own point.',
+    'New claim.',
+  ]);
+});
+
+it('um ponto só entra com um trecho que está mesmo no capítulo', async () => {
+  const url = `${path()}/points`;
+  const point = await myPoint();
+  expect((await send('ana', 'POST', url, point)).status).toBe(404);
+  await make('ana', aiWith({ points: [POINT] }));
+
+  for (const [change, status] of [
+    [{ quote: 'diz o leitor' }, 409],
+    [{ endOffset: 1e6 }, 409],
+    [await myPoint('curto'), 404],
+    [{ blockId: 'x' }, 404],
+    [{ startOffset: -1 }, 400],
+    [{ endOffset: point.startOffset, quote: '' }, 400],
+    [{ text: ' ' }, 400],
+    [{ text: 'a'.repeat(2001) }, 400],
+    [{ kind: 'concept' }, 400],
+    [{ kind: 'opinion' }, 400],
+  ] as const) {
+    const res = await send('ana', 'POST', url, { ...point, ...change });
+    expect(res.status, JSON.stringify(change).slice(0, 80)).toBe(status);
+  }
+  await db.update(sections).set({ byAuthor: false });
+  expect((await send('ana', 'POST', url, point)).status).toBe(404);
+  expect((await see('ana')).map?.points).toHaveLength(1);
+});
+
+it('ninguém mexe no mapa de outra pessoa, nem no de um livro que perdeu', async () => {
+  const ai = aiWith({ points: [POINT] });
+  await db.update(sources).set({ visibility: 'shared' });
+  await make('ana', ai);
+  await make('bia', ai);
+  const change = { kind: 'claim', text: 'Changed.' };
+  const point = await myPoint();
+  const pointOf = async (who: string) => {
+    const [first] = (await see(who)).map!.points;
+    return `/${book}/map-points/${first!.id}`;
+  };
+  const anas = await pointOf('ana');
+  const bias = await pointOf('bia');
+  expect((await send('bia', 'PATCH', anas, change)).status).toBe(404);
+  expect((await send('bia', 'DELETE', anas)).status).toBe(404);
+  await send('bia', 'POST', `${path()}/points`, point);
+  expect((await see('ana')).map?.points).toMatchObject([
+    { text: POINT.text, yours: false },
+  ]);
+
+  await db.update(sources).set({ visibility: 'private' });
+  expect((await send('bia', 'PATCH', bias, change)).status).toBe(404);
+  expect((await send('bia', 'DELETE', bias)).status).toBe(404);
+  const add = await send('bia', 'POST', `${path()}/points`, point);
+  expect(add.status).toBe(404);
 });
 
 it('endereços que não existem dão 404', async () => {

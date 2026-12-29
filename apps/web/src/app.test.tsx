@@ -311,6 +311,7 @@ describe('leitura', () => {
         '/api/sources/freud/reading': () => Response.json(UNREAD),
         'PUT /api/sources/freud/position': () =>
           new Response(null, { status: 204 }),
+        '/api/sources/freud/maps': () => Response.json([]),
         ...routes,
       },
       '/read/freud',
@@ -428,6 +429,7 @@ describe('leitura', () => {
       text: 'What was once familiar.',
       blockId: 'b2',
       quote: 'dois',
+      yours: false,
     };
     const MAPPED = {
       map: { dropped: 1, points: [POINT] },
@@ -488,6 +490,113 @@ describe('leitura', () => {
         },
       );
       expect(await screen.findByText('das Unheimliche')).toBeTruthy();
+    });
+
+    it('corrige um ponto, e avisa se não salvou', async () => {
+      let point = POINT;
+      let works = false;
+      await openMap(BOOK, {
+        '/api/sources/freud/maps': () => Response.json(['s1']),
+        [url]: () =>
+          Response.json({ ...MAPPED, map: { dropped: 0, points: [point] } }),
+        'PATCH /api/sources/freud/map-points/p1': (init?: RequestInit) => {
+          if (!works) return failure(500, 'unknown');
+          const change = JSON.parse(init?.body as string) as typeof POINT;
+          point = { ...point, ...change, yours: true };
+          return Response.json({ id: 'p1' });
+        },
+      });
+      fireEvent.click(await button('Edit: das Unheimliche'));
+      const kind = await screen.findByLabelText('Kind');
+      fireEvent.change(kind, { target: { value: 'argument' } });
+      expect(screen.queryByLabelText(/Concept, in/)).toBeNull();
+      const text = screen.getByLabelText('What the passage says');
+      fireEvent.change(text, { target: { value: ' My words. ' } });
+      fireEvent.click(await button('Save'));
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        'wasn’t saved',
+      );
+      works = true;
+      fireEvent.click(await button('Save'));
+      expect(await screen.findByText('Yours')).toBeTruthy();
+      expect(point).toMatchObject({
+        kind: 'argument',
+        term: '',
+        text: 'My words.',
+      });
+      expect(screen.getByRole('heading', { name: 'Arguments' })).toBeTruthy();
+    });
+
+    it('um trecho selecionado vira um ponto do mapa', async () => {
+      const sent: unknown[] = [];
+      openBook(BOOK, {
+        '/api/sources/freud/maps': () => Response.json(['s1']),
+        [url]: () =>
+          Response.json({
+            ...MAPPED,
+            map: {
+              dropped: 0,
+              points: sent.map(() => ({ ...POINT, text: 'Mine.' })),
+            },
+          }),
+        [`POST ${url}/points`]: (init: RequestInit) => {
+          sent.push(JSON.parse(init.body as string));
+          return Response.json({ id: 'p1' }, { status: 201 });
+        },
+      });
+      const select = async (from: string, to: string) => {
+        const start = (await screen.findByText(from)).firstChild!;
+        const end = (await screen.findByText(to)).firstChild!;
+        document.getSelection()?.setBaseAndExtent(start, 0, end, 4);
+      };
+      await select('dois', 'dois');
+      fireEvent.click(await button('Add to map'));
+      const text = await screen.findByLabelText('What the passage says');
+      fireEvent.change(text, { target: { value: 'Mine.' } });
+      fireEvent.click(await button('Save'));
+      expect(await screen.findByText(/Mine\./)).toBeTruthy();
+      expect(screen.queryByRole('form', { name: 'New point' })).toBeNull();
+      expect(sent).toEqual([
+        {
+          kind: 'argument',
+          term: '',
+          text: 'Mine.',
+          blockId: 'b2',
+          startOffset: 0,
+          endOffset: 4,
+          quote: 'dois',
+        },
+      ]);
+
+      // O segundo capítulo não tem mapa.
+      await select('três', 'três');
+      await button('Highlight');
+      expect(screen.queryByRole('button', { name: 'Add to map' })).toBeNull();
+    });
+
+    it('só remove o mapa depois de confirmar', async () => {
+      let removed = false;
+      await openMap(BOOK, {
+        '/api/sources/freud/maps': () => Response.json(removed ? [] : ['s1']),
+        [url]: () =>
+          Response.json(
+            removed
+              ? { ...MAPPED, map: null }
+              : {
+                  ...MAPPED,
+                  map: { dropped: 0, points: [{ ...POINT, yours: true }] },
+                },
+          ),
+        [`DELETE ${url}`]: () => {
+          removed = true;
+          return new Response(null, { status: 204 });
+        },
+      });
+      fireEvent.click(await button('Remove map…'));
+      expect(screen.getByText(/the points you wrote or edited\?/)).toBeTruthy();
+      expect(removed).toBe(false);
+      fireEvent.click(await button('Remove map'));
+      expect(await button('Map this chapter')).toBeTruthy();
     });
 
     it('explica quando não dá e quando falha', async () => {

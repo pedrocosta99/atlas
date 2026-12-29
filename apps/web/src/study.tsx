@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 
 import {
   type Book,
   type Highlight,
+  type Passage,
   type Reading,
   type Section,
   setByAuthor,
@@ -12,26 +12,33 @@ import {
 import { ChapterMapPanel } from './chapter-map.tsx';
 
 const TABS = ['Notes', 'Reading', 'Map', 'Links'] as const;
-type Tab = (typeof TABS)[number];
+export type Tab = (typeof TABS)[number];
 
 interface Props {
+  tab: Tab;
+  onTab: (tab: Tab) => void;
   book: Book;
   reading: Reading;
   section: Section | undefined;
   onGoTo: (highlight: Highlight) => void;
   onRemove: (id: string) => void;
   onGoToBlock: (blockId: string) => void;
+  passage: Passage | null;
+  onPassageDone: () => void;
 }
 
 export function Study({
+  tab,
+  onTab,
   book,
   reading,
   section,
   onGoTo,
   onRemove,
   onGoToBlock,
+  passage,
+  onPassageDone,
 }: Props) {
-  const [tab, setTab] = useState<Tab>('Reading');
   return (
     <aside className="study" aria-label="Study">
       <div role="tablist" aria-label="Study panel">
@@ -42,7 +49,7 @@ export function Study({
             id={`tab-${name}`}
             aria-selected={tab === name}
             aria-controls="tab-panel"
-            onClick={() => setTab(name)}
+            onClick={() => onTab(name)}
           >
             {name}
           </button>
@@ -65,6 +72,8 @@ export function Study({
             book={book}
             section={section}
             onGoToBlock={onGoToBlock}
+            passage={passage}
+            onPassageDone={onPassageDone}
           />
         )}
         {tab === 'Reading' && (

@@ -159,7 +159,12 @@ export interface MapPoint {
   text: string;
   blockId: string;
   quote: string;
+  /** A pessoa escreveu ou corrigiu este ponto. */
+  yours: boolean;
 }
+
+/** O que a pessoa escreve num ponto. */
+export type PointDraft = Pick<MapPoint, 'kind' | 'term' | 'text'>;
 
 export interface BookMap {
   /** Pontos descartados porque a citação não estava no texto. */
@@ -194,6 +199,37 @@ export const makeChapterMap = (sourceId: string, sectionId: string) =>
   json<Pick<ChapterMap, 'map'>>(mapPath(sourceId, sectionId), {
     method: 'POST',
   });
+
+/** O trecho tem de caber num parágrafo. */
+export const addMapPoint = (
+  sourceId: string,
+  sectionId: string,
+  draft: PointDraft,
+  { startBlockId, startOffset, endOffset, quote }: Passage,
+) =>
+  request(
+    `${mapPath(sourceId, sectionId)}/points`,
+    withBody('POST', {
+      ...draft,
+      blockId: startBlockId,
+      startOffset,
+      endOffset,
+      quote,
+    }),
+  );
+
+export const updateMapPoint = (
+  sourceId: string,
+  id: string,
+  draft: PointDraft,
+) =>
+  request(
+    `/api/sources/${sourceId}/map-points/${id}`,
+    withBody('PATCH', draft),
+  );
+
+export const deleteMapPoint = (sourceId: string, id: string) =>
+  request(`/api/sources/${sourceId}/map-points/${id}`, { method: 'DELETE' });
 
 export const deleteChapterMap = (sourceId: string, sectionId: string) =>
   request(mapPath(sourceId, sectionId), { method: 'DELETE' });

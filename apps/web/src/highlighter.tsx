@@ -17,10 +17,20 @@ interface Props {
   failed: boolean;
   onAdd: (passage: Passage, done: () => void) => void;
   onRemove: (id: string, done: () => void) => void;
+  canMap: (passage: Passage) => boolean;
+  onMap: (passage: Passage) => void;
 }
 
-/** O botão que aparece junto do texto selecionado, ou de um destaque clicado. */
-export function Highlighter({ text, busy, failed, onAdd, onRemove }: Props) {
+/** Os botões que aparecem junto do texto selecionado, ou de um destaque clicado. */
+export function Highlighter({
+  text,
+  busy,
+  failed,
+  onAdd,
+  onRemove,
+  canMap,
+  onMap,
+}: Props) {
   const [target, setTarget] = useState<Target | null>(null);
   const close = () => setTarget(null);
 
@@ -68,6 +78,10 @@ export function Highlighter({ text, busy, failed, onAdd, onRemove }: Props) {
   }, [text]);
 
   if (!target) return null;
+  const unselect = () => {
+    document.getSelection()?.removeAllRanges();
+    close();
+  };
   const position = {
     '--x': `${target.at.x}px`,
     '--y': `${target.at.y}px`,
@@ -89,16 +103,29 @@ export function Highlighter({ text, busy, failed, onAdd, onRemove }: Props) {
           onClick={() => {
             if (target.kind === 'highlight') onRemove(target.id, close);
             else {
-              onAdd(target.passage, () => {
-                document.getSelection()?.removeAllRanges();
-                close();
-              });
+              onAdd(target.passage, unselect);
             }
           }}
         >
           {target.kind === 'highlight' ? 'Remove highlight' : 'Highlight'}
         </button>
       )}
+      {!tooLong &&
+        target.kind === 'selection' &&
+        canMap(target.passage) &&
+        (target.passage.startBlockId === target.passage.endBlockId ? (
+          <button
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => {
+              onMap(target.passage);
+              unselect();
+            }}
+          >
+            Add to map
+          </button>
+        ) : (
+          <p>To add to the map, select within one paragraph.</p>
+        ))}
       {failed && <p role="alert">That wasn’t saved. Try again.</p>}
     </div>
   );

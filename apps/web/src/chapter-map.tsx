@@ -4,24 +4,35 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import {
+  addMapPoint,
   ApiError,
   type Book,
   type BookMap,
   type ChapterMap,
   deleteChapterMap,
+  deleteMapPoint,
   getChapterMap,
   listMaps,
   makeChapterMap,
+  type MapPoint,
+  type Passage,
+  type PointDraft,
   type Section,
+  updateMapPoint,
 } from './api.ts';
 import { dollars } from './format.ts';
+import { MapPointForm } from './map-point-form.tsx';
 
 interface Props {
   book: Book;
   section: Section;
   onGoToBlock: (blockId: string) => void;
+  /** O trecho escolhido no texto para um ponto novo. */
+  passage: Passage | null;
+  onPassageDone: () => void;
 }
 
 const OBSTACLES: Record<NonNullable<ChapterMap['obstacle']>, string> = {
@@ -37,24 +48,39 @@ const OBSTACLES: Record<NonNullable<ChapterMap['obstacle']>, string> = {
  * O mapa da seção onde a pessoa está ou, se ela não tiver um, do capítulo em volta.
  * Assim, seguir uma citação até uma subseção não troca o mapa.
  */
-export function ChapterMapPanel({ book, section, onGoToBlock }: Props) {
-  const maps = useQuery({
-    queryKey: ['maps', book.id],
-    queryFn: () => listMaps(book.id),
-  });
+export function ChapterMapPanel({ book, section, ...props }: Props) {
+  const maps = useMappedSections(book.id);
   // Se a lista falhar, a própria seção ainda responde.
   if (maps.isPending) return <p role="status">Looking for a map…</p>;
-  const mapped =
-    enclosing(book.sections, section).find((s) => maps.data?.includes(s.id)) ??
-    section;
-  return (
-    <SectionMap
-      key={mapped.id}
-      book={book}
-      section={mapped}
-      onGoToBlock={onGoToBlock}
-    />
-  );
+  // Rolar o texto com um ponto novo aberto não pode levar a outro mapa.
+  const from = (props.passage && sectionOf(book, props.passage)) ?? section;
+  const mapped = mappedSection(book, from, maps.data) ?? section;
+  return <SectionMap key={mapped.id} book={book} section={mapped} {...props} />;
+}
+
+export const useMappedSections = (sourceId: string) =>
+  useQuery({
+    queryKey: ['maps', sourceId],
+    queryFn: () => listMaps(sourceId),
+  });
+
+const sectionOf = (book: Book, { startBlockId }: Passage) =>
+  book.sections.find(({ blocks }) => blocks.some((b) => b.id === startBlockId));
+
+const mappedSection = (
+  book: Book,
+  section: Section,
+  mapIds: string[] | undefined,
+) => enclosing(book.sections, section).find(({ id }) => mapIds?.includes(id));
+
+/** O mapa só recebe palavras do autor, de um capítulo que já tem mapa. */
+export function canAddToMap(
+  book: Book,
+  passage: Passage,
+  mapIds: string[] | undefined,
+): boolean {
+  const section = sectionOf(book, passage);
+  return !!section?.byAuthor && !!mappedSection(book, section, mapIds);
 }
 
 /** A seção e as que a contêm, de dentro para fora. */
@@ -66,7 +92,14 @@ function enclosing(sections: Section[], section: Section): Section[] {
   return chain;
 }
 
-function SectionMap({ book, section, onGoToBlock }: Props) {
+function SectionMap({
+  book,
+  section,
+  onGoToBlock,
+  passage,
+  onPassageDone,
+}: Props) {
+  const [removing, setRemoving] = useState(false);
   const queryClient = useQueryClient();
   const key = ['map', book.id, section.id];
   const refresh = () =>
@@ -93,6 +126,10 @@ function SectionMap({ book, section, onGoToBlock }: Props) {
   }).at(-1);
   const remove = useMutation({
     mutationFn: () => deleteChapterMap(book.id, section.id),
+    onSuccess: () => {
+      setRemoving(false);
+      onPassageDone();
+    },
     onSettled: refresh,
   });
 
@@ -121,8 +158,34 @@ function SectionMap({ book, section, onGoToBlock }: Props) {
   return (
     <div className="map">
       {title}
+      {map && passage && (
+        <MapPointForm
+          // Outro trecho começa outro ponto.
+          key={`${passage.startBlockId}:${passage.startOffset}:${passage.endOffset}`}
+          label="New point"
+          quote={passage.quote}
+          language={book.language}
+          onSave={async (draft) => {
+            await addMapPoint(book.id, section.id, draft, passage);
+            await refresh();
+          }}
+          onClose={onPassageDone}
+        />
+      )}
       {map ? (
-        <Points map={map} language={book.language} onGoToBlock={onGoToBlock} />
+        <Points
+          map={map}
+          language={book.language}
+          onGoToBlock={onGoToBlock}
+          onUpdate={async (id, draft) => {
+            await updateMapPoint(book.id, id, draft);
+            await refresh();
+          }}
+          onRemove={async (id) => {
+            await deleteMapPoint(book.id, id);
+            await refresh();
+          }}
+        />
       ) : (
         !obstacle && (
           <p>
@@ -147,24 +210,42 @@ function SectionMap({ book, section, onGoToBlock }: Props) {
             <p className="hint">{OBSTACLES[obstacle]}</p>
           )}
           <div className="actions">
-            {offer && (
-              <button onClick={() => make.mutate()}>
-                {map ? 'Make a new map' : 'Map this chapter'}
-              </button>
-            )}
-            {map && (
-              <button
-                className="quiet"
-                disabled={remove.isPending}
-                onClick={() => remove.mutate()}
-              >
-                Remove map
-              </button>
+            {map && removing ? (
+              <>
+                <p>
+                  Remove this map
+                  {map.points.some((point) => point.yours) &&
+                    ', with the points you wrote or edited'}
+                  ?
+                </p>
+                <button
+                  className="danger"
+                  disabled={remove.isPending}
+                  onClick={() => remove.mutate()}
+                >
+                  Remove map
+                </button>
+                <button onClick={() => setRemoving(false)}>Keep it</button>
+              </>
+            ) : (
+              <>
+                {offer && (
+                  <button onClick={() => make.mutate()}>
+                    {map ? 'Make a new map' : 'Map this chapter'}
+                  </button>
+                )}
+                {map && (
+                  <button className="quiet" onClick={() => setRemoving(true)}>
+                    Remove map…
+                  </button>
+                )}
+              </>
             )}
           </div>
-          {offer && (
+          {offer && !removing && (
             <p className="hint">
-              {map && 'A new map replaces this one. '}
+              {map &&
+                'A new map replaces the AI’s points and keeps the ones you wrote or edited. '}
               {offer.model} will read this chapter, for about{' '}
               {dollars(offer.costUsd)}.
             </p>
@@ -193,16 +274,21 @@ function Points({
   map,
   language,
   onGoToBlock,
+  onUpdate,
+  onRemove,
 }: {
   map: BookMap;
   language: string | null;
   onGoToBlock: Props['onGoToBlock'];
+  onUpdate: (id: string, draft: PointDraft) => Promise<void>;
+  onRemove: (id: string) => Promise<void>;
 }) {
   return (
     <>
       <p className="hint">
-        Made by AI. The quotes are the book’s own words, but check that each one
-        supports its point.
+        Made by AI, except the points marked “Yours”. The quotes are the book’s
+        own words, but check that each one supports its point. To add a point,
+        select a passage in the text.
         {map.dropped > 0 &&
           ` ${map.dropped} ${map.dropped === 1 ? 'point was' : 'points were'} left out because the quote wasn’t in the text.`}
       </p>
@@ -214,31 +300,80 @@ function Points({
             <h3 id={`map-${kind}`}>{name}</h3>
             <ol>
               {points.map((point) => (
-                <li key={point.id}>
-                  <p>
-                    {point.term && (
-                      <>
-                        <strong lang={language ?? undefined}>
-                          {point.term}
-                        </strong>
-                        {': '}
-                      </>
-                    )}
-                    {point.text}
-                  </p>
-                  <button
-                    className="quote"
-                    lang={language ?? undefined}
-                    onClick={() => onGoToBlock(point.blockId)}
-                  >
-                    {point.quote}
-                  </button>
-                </li>
+                <PointItem
+                  key={point.id}
+                  point={point}
+                  language={language}
+                  onGoToBlock={onGoToBlock}
+                  onUpdate={(draft) => onUpdate(point.id, draft)}
+                  onRemove={() => onRemove(point.id)}
+                />
               ))}
             </ol>
           </section>
         );
       })}
     </>
+  );
+}
+
+function PointItem({
+  point,
+  language,
+  onGoToBlock,
+  onUpdate,
+  onRemove,
+}: {
+  point: MapPoint;
+  language: string | null;
+  onGoToBlock: Props['onGoToBlock'];
+  onUpdate: (draft: PointDraft) => Promise<void>;
+  onRemove: () => Promise<void>;
+}) {
+  const [editing, setEditing] = useState(false);
+  if (editing) {
+    return (
+      <li>
+        <MapPointForm
+          label="Edit point"
+          point={point}
+          quote={point.quote}
+          language={language}
+          onSave={onUpdate}
+          onRemove={onRemove}
+          onClose={() => setEditing(false)}
+        />
+      </li>
+    );
+  }
+  return (
+    <li>
+      <p>
+        {point.term && (
+          <>
+            <strong lang={language ?? undefined}>{point.term}</strong>
+            {': '}
+          </>
+        )}
+        {point.text}
+      </p>
+      <button
+        className="quote"
+        lang={language ?? undefined}
+        onClick={() => onGoToBlock(point.blockId)}
+      >
+        {point.quote}
+      </button>
+      <div className="point-actions">
+        {point.yours && <span className="hint">Yours</span>}
+        <button
+          className="quiet"
+          aria-label={`Edit: ${(point.term || point.text).slice(0, 60)}`}
+          onClick={() => setEditing(true)}
+        >
+          Edit
+        </button>
+      </div>
+    </li>
   );
 }

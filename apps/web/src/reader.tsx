@@ -23,6 +23,7 @@ import {
   savePosition,
   type Section,
 } from './api.ts';
+import { canAddToMap, useMappedSections } from './chapter-map.tsx';
 import { percent } from './format.ts';
 import { Highlighter } from './highlighter.tsx';
 import {
@@ -31,7 +32,7 @@ import {
   splitText,
   type TextPart,
 } from './passage.ts';
-import { Study } from './study.tsx';
+import { Study, type Tab } from './study.tsx';
 import { findBlock, useReadingPlace } from './use-reading-place.ts';
 
 /** Tentar de novo não ajuda quando a resposta é "não pode" ou "não existe". */
@@ -110,6 +111,9 @@ function OpenBook({ book, reading }: { book: Book; reading: Reading }) {
   );
   // Em telas estreitas, os painéis abrem por cima do texto, um de cada vez.
   const [drawer, setDrawer] = useState<Drawer>(null);
+  const [tab, setTab] = useState<Tab>('Reading');
+  const maps = useMappedSections(book.id);
+  const [forMap, setForMap] = useState<Passage | null>(null);
   const toggle = (name: Drawer) =>
     setDrawer((open) => (open === name ? null : name));
   const current = book.sections.find((s) => s.id === currentId);
@@ -200,14 +204,24 @@ function OpenBook({ book, reading }: { book: Book; reading: Reading }) {
         failed={highlights.failed}
         onAdd={highlights.add}
         onRemove={highlights.remove}
+        canMap={(passage) => canAddToMap(book, passage, maps.data)}
+        onMap={(passage) => {
+          setForMap(passage);
+          setTab('Map');
+          setDrawer('study');
+        }}
       />
       <Study
+        tab={tab}
+        onTab={setTab}
         book={book}
         reading={reading}
         section={current}
         onGoTo={goToHighlight}
         onRemove={highlights.remove}
         onGoToBlock={goToBlock}
+        passage={forMap}
+        onPassageDone={() => setForMap(null)}
       />
       {drawer && (
         <button
