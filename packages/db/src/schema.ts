@@ -296,6 +296,61 @@ export const bookMaps = pgTable(
   ],
 );
 
+/**
+ * O que uma pessoa escreveu num livro. Continua existindo se o livro for apagado:
+ * por isso as ligações com ele ficam vazias em vez de levar a nota junto.
+ */
+export const notes = pgTable(
+  'notes',
+  {
+    // A tela escolhe o id, para salvar de novo sem criar outra nota.
+    id: uuid('id').primaryKey(),
+    userId: userId(),
+    text: text('text').notNull(),
+    sourceId: uuid('source_id').references(() => sources.id, {
+      onDelete: 'set null',
+    }),
+    /** O título de quando a nota foi criada, para quando o livro não existir mais. */
+    sourceTitle: text('source_title').notNull(),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [index().on(t.userId, t.sourceId), index().on(t.sourceId)],
+);
+
+/** Os trechos de uma nota, com uma cópia das palavras. */
+export const notePassages = pgTable(
+  'note_passages',
+  {
+    id: id(),
+    noteId: uuid('note_id')
+      .notNull()
+      .references(() => notes.id, { onDelete: 'cascade' }),
+    sourceId: uuid('source_id').references(() => sources.id, {
+      onDelete: 'set null',
+    }),
+    sourceTitle: text('source_title').notNull(),
+    startBlockId: uuid('start_block_id').references(() => blocks.id, {
+      onDelete: 'set null',
+    }),
+    startOffset: integer('start_offset').notNull(),
+    endBlockId: uuid('end_block_id').references(() => blocks.id, {
+      onDelete: 'set null',
+    }),
+    endOffset: integer('end_offset').notNull(),
+    /** Vazio se era de outra pessoa, que deixou de compartilhar e apagou o livro. */
+    quote: text('quote').notNull(),
+    createdAt,
+  },
+  (t) => [
+    index().on(t.noteId),
+    index().on(t.sourceId),
+    // Apagar um livro procura por cada bloco dele aqui.
+    index().on(t.startBlockId),
+    index().on(t.endBlockId),
+  ],
+);
+
 /** Um ponto do mapa e o trecho que o sustenta, sempre dentro de um bloco. */
 export const bookMapPoints = pgTable(
   'book_map_points',

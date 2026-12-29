@@ -10,6 +10,7 @@ import {
   setSectionRead,
 } from './api.ts';
 import { ChapterMapPanel } from './chapter-map.tsx';
+import { type NoteDraft, Notes } from './notes.tsx';
 
 const TABS = ['Notes', 'Reading', 'Map', 'Links'] as const;
 export type Tab = (typeof TABS)[number];
@@ -25,6 +26,10 @@ interface Props {
   onGoToBlock: (blockId: string) => void;
   passage: Passage | null;
   onPassageDone: () => void;
+  noteDraft: NoteDraft | null;
+  onNoteDraft: (draft: NoteDraft | null) => void;
+  openedNote: { id: string } | null;
+  onGoToPassage: (passage: Passage) => void;
 }
 
 export function Study({
@@ -38,6 +43,10 @@ export function Study({
   onGoToBlock,
   passage,
   onPassageDone,
+  noteDraft,
+  onNoteDraft,
+  openedNote,
+  onGoToPassage,
 }: Props) {
   return (
     <aside className="study" aria-label="Study">
@@ -57,9 +66,13 @@ export function Study({
       </div>
       <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`}>
         {tab === 'Notes' && (
-          <p>
-            Your notes on this book will live here. They come in a later step.
-          </p>
+          <Notes
+            book={book}
+            draft={noteDraft}
+            onDraft={onNoteDraft}
+            opened={openedNote}
+            onGoToPassage={onGoToPassage}
+          />
         )}
         {tab === 'Links' && (
           <p>

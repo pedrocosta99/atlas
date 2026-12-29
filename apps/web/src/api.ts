@@ -151,6 +151,26 @@ export const savePosition = (sourceId: string, blockId: string) =>
     keepalive: true,
   });
 
+export interface Note {
+  id: string;
+  text: string;
+  passage: Passage | null;
+}
+
+export const listNotes = (sourceId: string) =>
+  json<Note[]>(`/api/sources/${sourceId}/notes`);
+
+/** Cria a nota ou troca o texto dela. */
+export const saveNote = (sourceId: string, { id, text, passage }: Note) =>
+  request(`/api/sources/${sourceId}/notes/${id}`, {
+    ...withBody('PUT', { text, passage }),
+    // O pedido termina mesmo se a pessoa fechar a aba.
+    keepalive: true,
+  });
+
+export const deleteNote = (sourceId: string, id: string) =>
+  request(`/api/sources/${sourceId}/notes/${id}`, { method: 'DELETE' });
+
 export interface MapPoint {
   id: string;
   kind: 'claim' | 'argument' | 'concept' | 'objection';

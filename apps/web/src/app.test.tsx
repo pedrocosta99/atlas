@@ -312,6 +312,7 @@ describe('leitura', () => {
         'PUT /api/sources/freud/position': () =>
           new Response(null, { status: 204 }),
         '/api/sources/freud/maps': () => Response.json([]),
+        '/api/sources/freud/notes': () => Response.json([]),
         ...routes,
       },
       '/read/freud',
@@ -409,6 +410,88 @@ describe('leitura', () => {
       'wasn’t saved',
     );
     expect(await button('Highlight')).toBeTruthy();
+  });
+
+  describe('notas', () => {
+    const NOTE = { id: 'n1', text: 'Old words.', passage: PASSAGE };
+    const url = '/api/sources/freud/notes';
+
+    it('escreve sobre um trecho, salva sozinha e abre pelo texto', async () => {
+      const saved: { text: string; passage: unknown }[] = [];
+      vi.spyOn(crypto, 'randomUUID').mockReturnValue('0-0-0-0-1');
+      openBook(BOOK, {
+        [`PUT ${url}/0-0-0-0-1`]: (init?: RequestInit) => {
+          saved.push(JSON.parse(init?.body as string) as (typeof saved)[0]);
+          return new Response(null, { status: 201 });
+        },
+      });
+      const text = (await screen.findByText('dois')).firstChild!;
+      document.getSelection()?.setBaseAndExtent(text, 0, text, 4);
+      fireEvent.click(await button('Add note'));
+      const field = await screen.findByLabelText('Note on: dois');
+      expect(document.activeElement).toBe(field);
+      fireEvent.change(field, { target: { value: 'One' } });
+      fireEvent.change(field, { target: { value: 'One two' } });
+      expect(
+        await screen.findByText('Saved', {}, { timeout: 2000 }),
+      ).toBeTruthy();
+      expect(saved).toEqual([{ text: 'One two', passage: PASSAGE }]);
+
+      // Sair da aba na mesma hora não perde as últimas palavras.
+      fireEvent.change(field, { target: { value: 'One two three' } });
+      fireEvent.click(screen.getByRole('tab', { name: 'Reading' }));
+      await vi.waitFor(() => expect(saved.at(-1)?.text).toBe('One two three'));
+      fireEvent.click(document.querySelector('[data-note="0-0-0-0-1"]')!);
+      const again =
+        await screen.findByLabelText<HTMLTextAreaElement>('Note on: dois');
+      expect(again.value).toBe('One two three');
+    });
+
+    it('avisa quando não salvou, sem perder o texto', async () => {
+      let works = false;
+      openBook(BOOK, {
+        [url]: () => Response.json([NOTE]),
+        [`PUT ${url}/n1`]: () =>
+          works
+            ? new Response(null, { status: 204 })
+            : failure(409, 'text_mismatch'),
+      });
+      fireEvent.click(await screen.findByRole('tab', { name: 'Notes' }));
+      const field =
+        await screen.findByLabelText<HTMLTextAreaElement>('Note on: dois');
+      fireEvent.change(field, { target: { value: 'New words.' } });
+      fireEvent.blur(field);
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        'isn’t saved',
+      );
+      expect(field.value).toBe('New words.');
+      works = true;
+      fireEvent.click(await button('Try again'));
+      expect(await screen.findByText('Saved')).toBeTruthy();
+    });
+
+    it('só apaga depois de confirmar', async () => {
+      let removed = 0;
+      openBook(BOOK, {
+        [url]: () => Response.json([NOTE]),
+        [`DELETE ${url}/n1`]: () => {
+          removed++;
+          return new Response(null, { status: 204 });
+        },
+      });
+      fireEvent.click(await screen.findByRole('tab', { name: 'Notes' }));
+      fireEvent.click(await button('Remove'));
+      expect(removed).toBe(0);
+      fireEvent.click(await button('Remove note'));
+      expect(await screen.findByText(/Write about this book/)).toBeTruthy();
+      expect(removed).toBe(1);
+      expect(document.querySelector('[data-note]')).toBeNull();
+
+      // Uma nota que ainda não tem texto some sem perguntar.
+      fireEvent.click(await button('New note'));
+      fireEvent.click(await button('Remove'));
+      expect(screen.queryByLabelText('Note')).toBeNull();
+    });
   });
 
   it('marca um capítulo como lido, e o sumário mostra', async () => {

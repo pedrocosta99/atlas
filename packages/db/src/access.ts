@@ -21,6 +21,7 @@ import {
   blocks,
   bookMaps,
   highlights,
+  notes,
   readingPositions,
   sectionReads,
   sections,
@@ -33,6 +34,7 @@ const tables = {
   SectionRead: sectionReads,
   ReadingPosition: readingPositions,
   BookMap: bookMaps,
+  Note: notes,
 };
 
 type Subject = keyof typeof tables;
@@ -57,6 +59,7 @@ function rulesFor(userId: string): Ability {
   can(everything, 'SectionRead', { userId });
   can(everything, 'ReadingPosition', { userId });
   can(everything, 'BookMap', { userId });
+  can(everything, 'Note', { userId });
   return build();
 }
 

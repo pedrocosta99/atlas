@@ -7,6 +7,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { type Auth, CLIENT_IP_HEADER, isAllowed } from './auth.ts';
 import { type Ai, bookMapRoutes } from './book-map.ts';
 import type { FileStore } from './files.ts';
+import { noteRoutes } from './notes.ts';
 import { readingRoutes } from './reading.ts';
 import { sourceRoutes } from './sources.ts';
 
@@ -82,6 +83,7 @@ export function createApp({
 
   app.route('/api/sources', sourceRoutes(db, files));
   app.route('/api/sources', readingRoutes(db));
+  app.route('/api/sources', noteRoutes(db));
   app.route('/api/sources', bookMapRoutes(db, ai));
 
   // Um endereço errado da API não pode devolver a página.

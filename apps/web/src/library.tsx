@@ -277,8 +277,8 @@ function Details({ source, onClose }: { source: Source; onClose: () => void }) {
         <div className="actions">
           <p>
             {source.visibility === 'shared'
-              ? 'Remove this book for everyone, with its file and all their highlights?'
-              : 'Remove this book, with its file and highlights?'}
+              ? 'Remove this book for everyone, with its file and all their highlights? Notes on it are kept.'
+              : 'Remove this book, with its file and highlights? Your notes on it are kept.'}
           </p>
           <button
             type="button"

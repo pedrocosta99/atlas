@@ -26,6 +26,7 @@ import {
 import { canAddToMap, useMappedSections } from './chapter-map.tsx';
 import { percent } from './format.ts';
 import { Highlighter } from './highlighter.tsx';
+import { newDraft, type NoteDraft, useNotes } from './notes.tsx';
 import {
   type Mark,
   marksByBlock,
@@ -105,9 +106,21 @@ function OpenBook({ book, reading }: { book: Book; reading: Reading }) {
     firstSectionId: book.sections[0]?.id,
     onSave: place.mutate,
   });
+  const notes = useNotes(book.id);
+  const [noteDraft, setNoteDraft] = useState<NoteDraft | null>(null);
+  const [openedNote, setOpenedNote] = useState<{ id: string } | null>(null);
   const marks = useMemo(
-    () => marksByBlock(book.sections, reading.highlights),
-    [book.sections, reading.highlights],
+    () =>
+      marksByBlock(book.sections, [
+        ...reading.highlights.map((h) => ({
+          ...h,
+          kind: 'highlight' as const,
+        })),
+        ...(notes.data ?? []).flatMap(({ id, passage }) =>
+          passage ? [{ ...passage, id, kind: 'note' as const }] : [],
+        ),
+      ]),
+    [book.sections, reading.highlights, notes.data],
   );
   // Em telas estreitas, os painéis abrem por cima do texto, um de cada vez.
   const [drawer, setDrawer] = useState<Drawer>(null);
@@ -210,6 +223,16 @@ function OpenBook({ book, reading }: { book: Book; reading: Reading }) {
           setTab('Map');
           setDrawer('study');
         }}
+        onNote={(passage) => {
+          setNoteDraft(newDraft(passage));
+          setTab('Notes');
+          setDrawer('study');
+        }}
+        onOpenNote={(id) => {
+          setOpenedNote({ id });
+          setTab('Notes');
+          setDrawer('study');
+        }}
       />
       <Study
         tab={tab}
@@ -222,6 +245,10 @@ function OpenBook({ book, reading }: { book: Book; reading: Reading }) {
         onGoToBlock={goToBlock}
         passage={forMap}
         onPassageDone={() => setForMap(null)}
+        noteDraft={noteDraft}
+        onNoteDraft={setNoteDraft}
+        openedNote={openedNote}
+        onGoToPassage={({ startBlockId }) => goToBlock(startBlockId)}
       />
       {drawer && (
         <button
@@ -395,9 +422,11 @@ function StyledPart({ part }: { part: TextPart }) {
   let content: ReactNode = part.text;
   if (part.bold) content = <strong>{content}</strong>;
   if (part.italic) content = <em>{content}</em>;
-  return part.highlightId ? (
-    <mark data-highlight={part.highlightId}>{content}</mark>
-  ) : (
-    content
+  if (!part.highlightId && !part.noteId) return content;
+  const Tag = part.highlightId ? 'mark' : 'span';
+  return (
+    <Tag data-highlight={part.highlightId} data-note={part.noteId}>
+      {content}
+    </Tag>
   );
 }

@@ -1,4 +1,4 @@
-import type { Block, Highlight, Passage, Section } from './api.ts';
+import type { Block, Passage, Section } from './api.ts';
 
 /** O mesmo limite da API. */
 export const MAX_QUOTE_LENGTH = 10_000;
@@ -59,27 +59,29 @@ function offsetIn(element: Element, node: Node, offset: number): number {
 
 export interface Mark {
   id: string;
+  kind: 'highlight' | 'note';
   start: number;
   end: number;
 }
 
-/** Divide cada destaque pelos blocos que ele atravessa. */
+/** Divide cada destaque e cada trecho de nota pelos blocos que ele atravessa. */
 export function marksByBlock(
   sections: Section[],
-  highlights: Highlight[],
+  passages: (Passage & Pick<Mark, 'id' | 'kind'>)[],
 ): Map<string, Mark[]> {
   const blocks = sections.flatMap((section) => section.blocks);
   const order = new Map(blocks.map((block, index) => [block.id, index]));
   const marks = new Map<string, Mark[]>();
-  for (const highlight of highlights) {
-    const first = order.get(highlight.startBlockId);
-    const last = order.get(highlight.endBlockId);
+  for (const passage of passages) {
+    const first = order.get(passage.startBlockId);
+    const last = order.get(passage.endBlockId);
     if (first === undefined || last === undefined) continue;
     for (const [i, block] of blocks.slice(first, last + 1).entries()) {
       const mark = {
-        id: highlight.id,
-        start: i === 0 ? highlight.startOffset : 0,
-        end: first + i === last ? highlight.endOffset : block.text.length,
+        id: passage.id,
+        kind: passage.kind,
+        start: i === 0 ? passage.startOffset : 0,
+        end: first + i === last ? passage.endOffset : block.text.length,
       };
       marks.set(block.id, [...(marks.get(block.id) ?? []), mark]);
     }
@@ -91,13 +93,14 @@ export interface TextPart {
   text: string;
   start: number;
   highlightId: string | undefined;
+  noteId: string | undefined;
   italic: boolean;
   bold: boolean;
 }
 
 /**
  * Corta o texto onde um destaque ou um estilo começa ou acaba.
- * Num cruzamento de destaques, vale o último.
+ * Num cruzamento de destaques, ou de notas, vale o último.
  */
 export function splitText(
   text: string,
@@ -106,12 +109,15 @@ export function splitText(
 ): TextPart[] {
   const edges = [...marks, ...styles].flatMap(({ start, end }) => [start, end]);
   const cuts = [...new Set([0, ...edges, text.length])].sort((a, b) => a - b);
+  const last = (kind: Mark['kind'], at: number) =>
+    marks.findLast((m) => m.kind === kind && m.start <= at && at < m.end)?.id;
   const has = (style: 'italic' | 'bold', at: number) =>
     styles.some((s) => s.style === style && s.start <= at && at < s.end);
   return cuts.slice(0, -1).map((start, i) => ({
     text: text.slice(start, cuts[i + 1]),
     start,
-    highlightId: marks.findLast((m) => m.start <= start && start < m.end)?.id,
+    highlightId: last('highlight', start),
+    noteId: last('note', start),
     italic: has('italic', start),
     bold: has('bold', start),
   }));
