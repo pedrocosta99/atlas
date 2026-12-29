@@ -222,10 +222,11 @@ Pronto quando: você lê um livro inteiro no Atlas, fecha e volta ao mesmo ponto
 ### Marco 2 · Mapa do livro e trechos relacionados, medidos
 
 Construir, primeiro o mapa do livro (Book Map):
-- [ ] Mapa por capítulo com saída estruturada: tese, argumentos, conceitos e objeções, cada ponto ligado a um trecho. O código confere se o trecho citado existe no texto.
+- [x] Mapa por capítulo com saída estruturada: tese, argumentos, conceitos e objeções, cada ponto ligado a um trecho. O código confere se o trecho citado existe no texto.
 - [ ] Custo estimado antes de gerar, e mapa do livro inteiro montado a partir dos capítulos.
-- [ ] Edição do mapa, guardado como artefato.
-- [ ] Eval do mapa: rotular pontos à mão 🎓. O trecho sustenta o que o ponto diz?
+- [x] Edição do mapa: corrigir, apagar e escrever pontos a partir de um trecho.
+- [ ] Eval do mapa: rotular pontos à mão 🎓, com um botão no próprio mapa. O trecho sustenta o que o ponto diz?
+- [ ] Página de métricas por modelo e versão das instruções, só para quem está em `ADMIN_EMAILS`.
 
 Depois, os trechos relacionados:
 - [ ] **Gabarito escrito por você antes da busca** 🎓: cerca de 15 trechos que você conhece bem em `evals/datasets/ligacoes.jsonl`, cada um com os trechos que o Atlas deveria achar. Inclua casos entre línguas e casos sem nenhuma ligação boa.
@@ -245,7 +246,8 @@ Pronto quando: você seleciona um trecho, vê trechos de outros autores e o reca
 ### Marco 3 · Notas e conceitos: a primeira versão completa
 
 Construir:
-- [ ] Notas a partir de um trecho ou livres, ligadas a vários trechos e conceitos.
+- [x] Notas a partir de um trecho ou livres, na tela de leitura. O plano completo está em `docs/notes-and-links.md`.
+- [ ] Página Notes, com busca por palavras e vários trechos numa nota, e ligação com conceitos.
 - [ ] **Antes de notas pessoais irem para o modelo:** passar para um tier pago, que não usa os dados para melhorar produtos.
 - [ ] Notas também aparecem nas sugestões.
 - [ ] Aceitar ou recusar uma sugestão. Cada escolha fica guardada e pode ampliar o gabarito.

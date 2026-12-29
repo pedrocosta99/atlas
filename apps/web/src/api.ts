@@ -150,3 +150,106 @@ export const savePosition = (sourceId: string, blockId: string) =>
     // O pedido termina mesmo se a pessoa fechar a aba.
     keepalive: true,
   });
+
+export interface Note {
+  id: string;
+  text: string;
+  passage: Passage | null;
+}
+
+export const listNotes = (sourceId: string) =>
+  json<Note[]>(`/api/sources/${sourceId}/notes`);
+
+/** Cria a nota ou troca o texto dela. */
+export const saveNote = (sourceId: string, { id, text, passage }: Note) =>
+  request(`/api/sources/${sourceId}/notes/${id}`, {
+    ...withBody('PUT', { text, passage }),
+    // O pedido termina mesmo se a pessoa fechar a aba.
+    keepalive: true,
+  });
+
+export const deleteNote = (sourceId: string, id: string) =>
+  request(`/api/sources/${sourceId}/notes/${id}`, { method: 'DELETE' });
+
+export interface MapPoint {
+  id: string;
+  kind: 'claim' | 'argument' | 'concept' | 'objection';
+  /** O nome do conceito, na língua do livro. Vazio nos outros pontos. */
+  term: string;
+  text: string;
+  blockId: string;
+  quote: string;
+  /** A pessoa escreveu ou corrigiu este ponto. */
+  yours: boolean;
+}
+
+/** O que a pessoa escreve num ponto. */
+export type PointDraft = Pick<MapPoint, 'kind' | 'term' | 'text'>;
+
+export interface BookMap {
+  /** Pontos descartados porque a citação não estava no texto. */
+  dropped: number;
+  points: MapPoint[];
+}
+
+export interface ChapterMap {
+  map: BookMap | null;
+  /** O que custaria fazer o mapa agora, ou nulo se não der. */
+  offer: { model: string; costUsd: number } | null;
+  obstacle:
+    | 'not_configured'
+    | 'not_by_author'
+    | 'too_short'
+    | 'too_long'
+    | 'limit_reached'
+    | null;
+}
+
+const mapPath = (sourceId: string, sectionId: string) =>
+  `/api/sources/${sourceId}/sections/${sectionId}/map`;
+
+/** As seções do livro que já têm mapa. */
+export const listMaps = (sourceId: string) =>
+  json<string[]>(`/api/sources/${sourceId}/maps`);
+
+export const getChapterMap = (sourceId: string, sectionId: string) =>
+  json<ChapterMap>(mapPath(sourceId, sectionId));
+
+export const makeChapterMap = (sourceId: string, sectionId: string) =>
+  json<Pick<ChapterMap, 'map'>>(mapPath(sourceId, sectionId), {
+    method: 'POST',
+  });
+
+/** O trecho tem de caber num parágrafo. */
+export const addMapPoint = (
+  sourceId: string,
+  sectionId: string,
+  draft: PointDraft,
+  { startBlockId, startOffset, endOffset, quote }: Passage,
+) =>
+  request(
+    `${mapPath(sourceId, sectionId)}/points`,
+    withBody('POST', {
+      ...draft,
+      blockId: startBlockId,
+      startOffset,
+      endOffset,
+      quote,
+    }),
+  );
+
+export const updateMapPoint = (
+  sourceId: string,
+  id: string,
+  draft: PointDraft,
+) =>
+  request(
+    `/api/sources/${sourceId}/map-points/${id}`,
+    withBody('PATCH', draft),
+  );
+
+export const deleteMapPoint = (sourceId: string, id: string) =>
+  request(`/api/sources/${sourceId}/map-points/${id}`, { method: 'DELETE' });
+
+export const deleteChapterMap = (sourceId: string, sectionId: string) =>
+  request(mapPath(sourceId, sectionId), { method: 'DELETE' });

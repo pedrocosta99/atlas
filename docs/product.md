@@ -43,6 +43,7 @@ One complete path, for one person:
 - **Concept page:** what each author says, what you wrote and, if you added one, your own definition. A concept can have several names: *Trieb*, *drive*, *pulsion* and *pulsão* lead to the same place.
 - **Book Map:** made for one chapter or the whole book: the main claim, the arguments behind it, the key concepts and the objections the author answers. Every point leads to its passage. The person edits it and keeps it as an artifact.
 - **Explain It Back:** the person explains a concept in their own words, and Atlas shows what is right, missing or mixed up, with passages. It needs the paid tier, because it sends personal writing to the model.
+- **Order of the next steps and rules for notes, evaluation, metrics and links:** [notes-and-links.md](notes-and-links.md).
 - **Notes:** may start from a passage or be free. Either kind can link to several passages and concepts.
 - **Reading record:** built from highlights, notes and sections marked as read, plus where you stopped. Time on the page does not count.
 - **Languages:** interface and AI answers in English. Texts stay in their original language (Portuguese, French, German, English), and a search crosses languages. Notes can be in any language.
@@ -51,7 +52,7 @@ One complete path, for one person:
 
 ## Limits to respect
 
-- **Privacy:** on Gemini's free tier, Google may use what is sent to improve its products. No personal notes go to the model until Atlas moves to a paid tier.
+- **Privacy:** on Gemini's free tier, Google may use what is sent to improve its products. No personal notes go to the model until Atlas moves to a paid tier, and then only if the person switches it on. Until then, notes are searched by words only, inside Atlas.
 - **Copyright:** start with texts in the public domain where possible. Many translations are still protected. Share a file only with the right to do so.
 
 ## How we know it works

@@ -19,7 +19,9 @@ import {
 import type { Db } from './client.ts';
 import {
   blocks,
+  bookMaps,
   highlights,
+  notes,
   readingPositions,
   sectionReads,
   sections,
@@ -31,6 +33,8 @@ const tables = {
   Highlight: highlights,
   SectionRead: sectionReads,
   ReadingPosition: readingPositions,
+  BookMap: bookMaps,
+  Note: notes,
 };
 
 type Subject = keyof typeof tables;
@@ -54,6 +58,8 @@ function rulesFor(userId: string): Ability {
   can(everything, 'Highlight', { userId });
   can(everything, 'SectionRead', { userId });
   can(everything, 'ReadingPosition', { userId });
+  can(everything, 'BookMap', { userId });
+  can(everything, 'Note', { userId });
   return build();
 }
 
@@ -110,6 +116,12 @@ export function accessFor(db: Db, userId: string) {
       and(
         allowed('read', 'Highlight'),
         inArray(highlights.sourceId, readableSources()),
+      ),
+    /** O mapa cita o livro, então também depende de poder ler o livro. */
+    readableBookMaps: () =>
+      and(
+        allowed('read', 'BookMap'),
+        inArray(bookMaps.sourceId, readableSources()),
       ),
     readableBlocks: () => inArray(blocks.sourceId, readableSources()),
   };

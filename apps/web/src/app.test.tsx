@@ -174,6 +174,17 @@ describe('biblioteca', () => {
     expect(answers).toEqual([]);
   });
 
+  it('não culpa o arquivo quando a falha é do Atlas', async () => {
+    open({
+      ...signedIn,
+      '/api/sources': () => Response.json([]),
+      'POST /api/sources': () => new Response(null, { status: 500 }),
+    });
+    await addFiles('bom.epub');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('the problem is in Atlas');
+  });
+
   it('só apaga depois de confirmar', async () => {
     const shelf = [FREUD];
     open({
@@ -300,6 +311,8 @@ describe('leitura', () => {
         '/api/sources/freud/reading': () => Response.json(UNREAD),
         'PUT /api/sources/freud/position': () =>
           new Response(null, { status: 204 }),
+        '/api/sources/freud/maps': () => Response.json([]),
+        '/api/sources/freud/notes': () => Response.json([]),
         ...routes,
       },
       '/read/freud',
@@ -399,6 +412,88 @@ describe('leitura', () => {
     expect(await button('Highlight')).toBeTruthy();
   });
 
+  describe('notas', () => {
+    const NOTE = { id: 'n1', text: 'Old words.', passage: PASSAGE };
+    const url = '/api/sources/freud/notes';
+
+    it('escreve sobre um trecho, salva sozinha e abre pelo texto', async () => {
+      const saved: { text: string; passage: unknown }[] = [];
+      vi.spyOn(crypto, 'randomUUID').mockReturnValue('0-0-0-0-1');
+      openBook(BOOK, {
+        [`PUT ${url}/0-0-0-0-1`]: (init?: RequestInit) => {
+          saved.push(JSON.parse(init?.body as string) as (typeof saved)[0]);
+          return new Response(null, { status: 201 });
+        },
+      });
+      const text = (await screen.findByText('dois')).firstChild!;
+      document.getSelection()?.setBaseAndExtent(text, 0, text, 4);
+      fireEvent.click(await button('Add note'));
+      const field = await screen.findByLabelText('Note on: dois');
+      expect(document.activeElement).toBe(field);
+      fireEvent.change(field, { target: { value: 'One' } });
+      fireEvent.change(field, { target: { value: 'One two' } });
+      expect(
+        await screen.findByText('Saved', {}, { timeout: 2000 }),
+      ).toBeTruthy();
+      expect(saved).toEqual([{ text: 'One two', passage: PASSAGE }]);
+
+      // Sair da aba na mesma hora não perde as últimas palavras.
+      fireEvent.change(field, { target: { value: 'One two three' } });
+      fireEvent.click(screen.getByRole('tab', { name: 'Reading' }));
+      await vi.waitFor(() => expect(saved.at(-1)?.text).toBe('One two three'));
+      fireEvent.click(document.querySelector('[data-note="0-0-0-0-1"]')!);
+      const again =
+        await screen.findByLabelText<HTMLTextAreaElement>('Note on: dois');
+      expect(again.value).toBe('One two three');
+    });
+
+    it('avisa quando não salvou, sem perder o texto', async () => {
+      let works = false;
+      openBook(BOOK, {
+        [url]: () => Response.json([NOTE]),
+        [`PUT ${url}/n1`]: () =>
+          works
+            ? new Response(null, { status: 204 })
+            : failure(409, 'text_mismatch'),
+      });
+      fireEvent.click(await screen.findByRole('tab', { name: 'Notes' }));
+      const field =
+        await screen.findByLabelText<HTMLTextAreaElement>('Note on: dois');
+      fireEvent.change(field, { target: { value: 'New words.' } });
+      fireEvent.blur(field);
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        'isn’t saved',
+      );
+      expect(field.value).toBe('New words.');
+      works = true;
+      fireEvent.click(await button('Try again'));
+      expect(await screen.findByText('Saved')).toBeTruthy();
+    });
+
+    it('só apaga depois de confirmar', async () => {
+      let removed = 0;
+      openBook(BOOK, {
+        [url]: () => Response.json([NOTE]),
+        [`DELETE ${url}/n1`]: () => {
+          removed++;
+          return new Response(null, { status: 204 });
+        },
+      });
+      fireEvent.click(await screen.findByRole('tab', { name: 'Notes' }));
+      fireEvent.click(await button('Remove'));
+      expect(removed).toBe(0);
+      fireEvent.click(await button('Remove note'));
+      expect(await screen.findByText(/Write about this book/)).toBeTruthy();
+      expect(removed).toBe(1);
+      expect(document.querySelector('[data-note]')).toBeNull();
+
+      // Uma nota que ainda não tem texto some sem perguntar.
+      fireEvent.click(await button('New note'));
+      fireEvent.click(await button('Remove'));
+      expect(screen.queryByLabelText('Note')).toBeNull();
+    });
+  });
+
   it('marca um capítulo como lido, e o sumário mostra', async () => {
     openBook(BOOK, {
       'PUT /api/sources/freud/sections/s1/read': () =>
@@ -406,6 +501,208 @@ describe('leitura', () => {
     });
     fireEvent.click(await screen.findByLabelText('I’ve read this'));
     expect(await screen.findByRole('img', { name: 'Read' })).toBeTruthy();
+  });
+
+  describe('mapa do capítulo', () => {
+    const OFFER = { model: 'Claude', costUsd: 0.031 };
+    const POINT = {
+      id: 'p1',
+      kind: 'concept',
+      term: 'das Unheimliche',
+      text: 'What was once familiar.',
+      blockId: 'b2',
+      quote: 'dois',
+      yours: false,
+    };
+    const MAPPED = {
+      map: { dropped: 1, points: [POINT] },
+      offer: OFFER,
+      obstacle: null,
+    };
+    const url = '/api/sources/freud/sections/s1/map';
+    const openMap = async (book: Book, routes: typeof api.routes) => {
+      openBook(book, routes);
+      fireEvent.click(await screen.findByRole('tab', { name: 'Map' }));
+    };
+
+    it('mostra o custo antes, faz o mapa e leva ao trecho', async () => {
+      let made = false;
+      let finish = () => {};
+      await openMap(BOOK, {
+        '/api/sources/freud/maps': () => Response.json(made ? ['s1'] : []),
+        [url]: () =>
+          Response.json(
+            made ? MAPPED : { map: null, offer: OFFER, obstacle: null },
+          ),
+        [`POST ${url}`]: async () => {
+          await new Promise<void>((resolve) => (finish = resolve));
+          made = true;
+          return Response.json(MAPPED, { status: 201 });
+        },
+      });
+      expect(await screen.findByText(/for about \$0\.03/)).toBeTruthy();
+      fireEvent.click(await button('Map this chapter'));
+      expect(await screen.findByText(/Reading the chapter/)).toBeTruthy();
+
+      // Sair da aba e voltar não oferece pagar de novo.
+      fireEvent.click(screen.getByRole('tab', { name: 'Notes' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Map' }));
+      expect(await screen.findByText(/Reading the chapter/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /map/i })).toBeNull();
+
+      finish();
+      expect(await screen.findByText(/1 point was left out/)).toBeTruthy();
+      scrolled.mockClear();
+      fireEvent.click(await button('dois'));
+      expect(scrolled).toHaveBeenCalledOnce();
+    });
+
+    it('numa subseção, continua com o mapa do capítulo em volta', async () => {
+      const [first, second] = BOOK.sections;
+      await openMap(
+        {
+          ...BOOK,
+          sections: [
+            { ...second!, id: 's0', title: 'Capítulo', blocks: [] },
+            { ...first!, level: 2 },
+          ],
+        },
+        {
+          '/api/sources/freud/maps': () => Response.json(['s0']),
+          '/api/sources/freud/sections/s0/map': () => Response.json(MAPPED),
+        },
+      );
+      expect(await screen.findByText('das Unheimliche')).toBeTruthy();
+    });
+
+    it('corrige um ponto, e avisa se não salvou', async () => {
+      let point = POINT;
+      let works = false;
+      await openMap(BOOK, {
+        '/api/sources/freud/maps': () => Response.json(['s1']),
+        [url]: () =>
+          Response.json({ ...MAPPED, map: { dropped: 0, points: [point] } }),
+        'PATCH /api/sources/freud/map-points/p1': (init?: RequestInit) => {
+          if (!works) return failure(500, 'unknown');
+          const change = JSON.parse(init?.body as string) as typeof POINT;
+          point = { ...point, ...change, yours: true };
+          return Response.json({ id: 'p1' });
+        },
+      });
+      fireEvent.click(await button('Edit: das Unheimliche'));
+      const kind = await screen.findByLabelText('Kind');
+      fireEvent.change(kind, { target: { value: 'argument' } });
+      expect(screen.queryByLabelText(/Concept, in/)).toBeNull();
+      const text = screen.getByLabelText('What the passage says');
+      fireEvent.change(text, { target: { value: ' My words. ' } });
+      fireEvent.click(await button('Save'));
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        'wasn’t saved',
+      );
+      works = true;
+      fireEvent.click(await button('Save'));
+      expect(await screen.findByText('Yours')).toBeTruthy();
+      expect(point).toMatchObject({
+        kind: 'argument',
+        term: '',
+        text: 'My words.',
+      });
+      expect(screen.getByRole('heading', { name: 'Arguments' })).toBeTruthy();
+    });
+
+    it('um trecho selecionado vira um ponto do mapa', async () => {
+      const sent: unknown[] = [];
+      openBook(BOOK, {
+        '/api/sources/freud/maps': () => Response.json(['s1']),
+        [url]: () =>
+          Response.json({
+            ...MAPPED,
+            map: {
+              dropped: 0,
+              points: sent.map(() => ({ ...POINT, text: 'Mine.' })),
+            },
+          }),
+        [`POST ${url}/points`]: (init: RequestInit) => {
+          sent.push(JSON.parse(init.body as string));
+          return Response.json({ id: 'p1' }, { status: 201 });
+        },
+      });
+      const select = async (from: string, to: string) => {
+        const start = (await screen.findByText(from)).firstChild!;
+        const end = (await screen.findByText(to)).firstChild!;
+        document.getSelection()?.setBaseAndExtent(start, 0, end, 4);
+      };
+      await select('dois', 'dois');
+      fireEvent.click(await button('Add to map'));
+      const text = await screen.findByLabelText('What the passage says');
+      fireEvent.change(text, { target: { value: 'Mine.' } });
+      fireEvent.click(await button('Save'));
+      expect(await screen.findByText(/Mine\./)).toBeTruthy();
+      expect(screen.queryByRole('form', { name: 'New point' })).toBeNull();
+      expect(sent).toEqual([
+        {
+          kind: 'argument',
+          term: '',
+          text: 'Mine.',
+          blockId: 'b2',
+          startOffset: 0,
+          endOffset: 4,
+          quote: 'dois',
+        },
+      ]);
+
+      // O segundo capítulo não tem mapa.
+      await select('três', 'três');
+      await button('Highlight');
+      expect(screen.queryByRole('button', { name: 'Add to map' })).toBeNull();
+    });
+
+    it('só remove o mapa depois de confirmar', async () => {
+      let removed = false;
+      await openMap(BOOK, {
+        '/api/sources/freud/maps': () => Response.json(removed ? [] : ['s1']),
+        [url]: () =>
+          Response.json(
+            removed
+              ? { ...MAPPED, map: null }
+              : {
+                  ...MAPPED,
+                  map: { dropped: 0, points: [{ ...POINT, yours: true }] },
+                },
+          ),
+        [`DELETE ${url}`]: () => {
+          removed = true;
+          return new Response(null, { status: 204 });
+        },
+      });
+      fireEvent.click(await button('Remove map…'));
+      expect(screen.getByText(/the points you wrote or edited\?/)).toBeTruthy();
+      expect(removed).toBe(false);
+      fireEvent.click(await button('Remove map'));
+      expect(await button('Map this chapter')).toBeTruthy();
+    });
+
+    it('explica quando não dá e quando falha', async () => {
+      let obstacle: string | null = null;
+      await openMap(BOOK, {
+        '/api/sources/freud/maps': () => Response.json([]),
+        [url]: () =>
+          Response.json({
+            map: null,
+            offer: obstacle ? null : OFFER,
+            obstacle,
+          }),
+        [`POST ${url}`]: () => {
+          obstacle = 'limit_reached';
+          return Response.json({ error: 'model_failed' }, { status: 502 });
+        },
+      });
+      fireEvent.click(await button('Map this chapter'));
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toContain('didn’t work');
+      expect(await screen.findByText(/this month’s limit/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /map/i })).toBeNull();
+    });
   });
 
   it('avisa quando o livro não existe ou não é mais compartilhado', async () => {

@@ -11,6 +11,7 @@ import {
   updateSource,
   uploadSource,
 } from './api.ts';
+import { field } from './form.ts';
 import { SignOut } from './app.tsx';
 import { languageName, languageOptions, percent } from './format.ts';
 import { useSession } from './session.ts';
@@ -80,7 +81,9 @@ const PROBLEMS: Record<string, string> = {
 
 const problemOf = (error: unknown) =>
   (error instanceof ApiError && error.code && PROBLEMS[error.code]) ||
-  'The upload didn’t finish. Try again.';
+  (error instanceof ApiError && error.status >= 500
+    ? 'Atlas couldn’t save this file. The file is fine: the problem is in Atlas.'
+    : 'The upload didn’t finish. Try again.');
 
 function AddBooks({ onAdded }: { onAdded: (id: string | null) => void }) {
   const queryClient = useQueryClient();
@@ -274,8 +277,8 @@ function Details({ source, onClose }: { source: Source; onClose: () => void }) {
         <div className="actions">
           <p>
             {source.visibility === 'shared'
-              ? 'Remove this book for everyone, with its file and all their highlights?'
-              : 'Remove this book, with its file and highlights?'}
+              ? 'Remove this book for everyone, with its file and all their highlights? Notes on it are kept.'
+              : 'Remove this book, with its file and highlights? Your notes on it are kept.'}
           </p>
           <button
             type="button"
@@ -308,9 +311,4 @@ function Details({ source, onClose }: { source: Source; onClose: () => void }) {
       )}
     </form>
   );
-}
-
-function field(form: FormData, name: string): string {
-  const value = form.get(name);
-  return typeof value === 'string' ? value.trim() : '';
 }

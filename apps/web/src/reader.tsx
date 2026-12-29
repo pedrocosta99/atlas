@@ -23,15 +23,17 @@ import {
   savePosition,
   type Section,
 } from './api.ts';
+import { canAddToMap, useMappedSections } from './chapter-map.tsx';
 import { percent } from './format.ts';
 import { Highlighter } from './highlighter.tsx';
+import { newDraft, type NoteDraft, useNotes } from './notes.tsx';
 import {
   type Mark,
   marksByBlock,
   splitText,
   type TextPart,
 } from './passage.ts';
-import { Study } from './study.tsx';
+import { Study, type Tab } from './study.tsx';
 import { findBlock, useReadingPlace } from './use-reading-place.ts';
 
 /** Tentar de novo não ajuda quando a resposta é "não pode" ou "não existe". */
@@ -104,12 +106,27 @@ function OpenBook({ book, reading }: { book: Book; reading: Reading }) {
     firstSectionId: book.sections[0]?.id,
     onSave: place.mutate,
   });
+  const notes = useNotes(book.id);
+  const [noteDraft, setNoteDraft] = useState<NoteDraft | null>(null);
+  const [openedNote, setOpenedNote] = useState<{ id: string } | null>(null);
   const marks = useMemo(
-    () => marksByBlock(book.sections, reading.highlights),
-    [book.sections, reading.highlights],
+    () =>
+      marksByBlock(book.sections, [
+        ...reading.highlights.map((h) => ({
+          ...h,
+          kind: 'highlight' as const,
+        })),
+        ...(notes.data ?? []).flatMap(({ id, passage }) =>
+          passage ? [{ ...passage, id, kind: 'note' as const }] : [],
+        ),
+      ]),
+    [book.sections, reading.highlights, notes.data],
   );
   // Em telas estreitas, os painéis abrem por cima do texto, um de cada vez.
   const [drawer, setDrawer] = useState<Drawer>(null);
+  const [tab, setTab] = useState<Tab>('Reading');
+  const maps = useMappedSections(book.id);
+  const [forMap, setForMap] = useState<Passage | null>(null);
   const toggle = (name: Drawer) =>
     setDrawer((open) => (open === name ? null : name));
   const current = book.sections.find((s) => s.id === currentId);
@@ -144,6 +161,17 @@ function OpenBook({ book, reading }: { book: Book; reading: Reading }) {
     // Um destaque mais novo pode cobrir este por inteiro.
     if (mark) mark.scrollIntoView({ block: 'center' });
     else findBlock(startBlockId)?.scrollIntoView();
+    setDrawer(null);
+  };
+
+  const goToBlock = (blockId: string) => {
+    const block = findBlock(blockId);
+    block?.scrollIntoView({ block: 'center' });
+    // Mostra por um instante qual parágrafo sustenta o ponto do mapa.
+    block?.animate?.(
+      { backgroundColor: ['var(--mark)', 'transparent'] },
+      { duration: 2000, easing: 'ease-in' },
+    );
     setDrawer(null);
   };
 
@@ -189,13 +217,38 @@ function OpenBook({ book, reading }: { book: Book; reading: Reading }) {
         failed={highlights.failed}
         onAdd={highlights.add}
         onRemove={highlights.remove}
+        canMap={(passage) => canAddToMap(book, passage, maps.data)}
+        onMap={(passage) => {
+          setForMap(passage);
+          setTab('Map');
+          setDrawer('study');
+        }}
+        onNote={(passage) => {
+          setNoteDraft(newDraft(passage));
+          setTab('Notes');
+          setDrawer('study');
+        }}
+        onOpenNote={(id) => {
+          setOpenedNote({ id });
+          setTab('Notes');
+          setDrawer('study');
+        }}
       />
       <Study
+        tab={tab}
+        onTab={setTab}
         book={book}
         reading={reading}
         section={current}
         onGoTo={goToHighlight}
         onRemove={highlights.remove}
+        onGoToBlock={goToBlock}
+        passage={forMap}
+        onPassageDone={() => setForMap(null)}
+        noteDraft={noteDraft}
+        onNoteDraft={setNoteDraft}
+        openedNote={openedNote}
+        onGoToPassage={({ startBlockId }) => goToBlock(startBlockId)}
       />
       {drawer && (
         <button
@@ -369,9 +422,11 @@ function StyledPart({ part }: { part: TextPart }) {
   let content: ReactNode = part.text;
   if (part.bold) content = <strong>{content}</strong>;
   if (part.italic) content = <em>{content}</em>;
-  return part.highlightId ? (
-    <mark data-highlight={part.highlightId}>{content}</mark>
-  ) : (
-    content
+  if (!part.highlightId && !part.noteId) return content;
+  const Tag = part.highlightId ? 'mark' : 'span';
+  return (
+    <Tag data-highlight={part.highlightId} data-note={part.noteId}>
+      {content}
+    </Tag>
   );
 }

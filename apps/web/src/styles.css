@@ -128,6 +128,7 @@ button:disabled,
 }
 
 input:not([type]),
+textarea,
 select {
   width: 100%;
   min-height: 2.75rem;
@@ -538,9 +539,141 @@ select {
   font-size: 0.9375rem;
 }
 
+/* O mapa do capítulo. */
+.map,
+.map section,
+.map ol {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.map section {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.map h3 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.map li {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.map .quote,
+.note .quote {
+  justify-content: start;
+  width: 100%;
+  padding: 0.25rem 0 0.25rem 0.75rem;
+  border: 0;
+  border-left: 3px solid var(--line);
+  border-radius: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.map .actions,
+.note .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.map .actions p,
+.note .actions p {
+  flex-basis: 100%;
+}
+
+.notes,
+.notes ul,
+.note {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.notes > button {
+  justify-self: start;
+}
+
+.note {
+  gap: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+/* A nota é da pessoa: um trecho longo não pode escondê-la. */
+.note .quote span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+/* Cresce com o texto; onde o navegador não souber, a pessoa rola ou estica. */
+.note textarea {
+  field-sizing: content;
+  min-height: 5.5rem;
+  padding-block: 0.5rem;
+  resize: vertical;
+}
+
+.point-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.point-actions .quiet {
+  min-height: 2.25rem;
+  margin-left: auto;
+  padding: 0 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.point-form {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+}
+
+.point-form label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.point-form textarea {
+  padding-block: 0.5rem;
+  resize: vertical;
+}
+
+/* Um trecho longo não pode empurrar o formulário para fora da tela. */
+.point-form blockquote {
+  max-height: 10rem;
+  margin: 0;
+  overflow-y: auto;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
 mark {
   background: var(--mark);
   color: inherit;
+  cursor: pointer;
+}
+
+[data-note] {
+  text-decoration: underline dotted var(--blue) 2px;
+  text-underline-offset: 0.25em;
   cursor: pointer;
 }
 
@@ -552,6 +685,10 @@ mark {
   display: grid;
   gap: 0.5rem;
   transform: translateX(-50%);
+}
+
+.highlighter button:not(.primary) {
+  background: var(--paper);
 }
 
 .highlighter p {

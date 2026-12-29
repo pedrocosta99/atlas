@@ -1,4 +1,10 @@
-import { type CSSProperties, type RefObject, useEffect, useState } from 'react';
+import {
+  type CSSProperties,
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useState,
+} from 'react';
 
 import type { Passage } from './api.ts';
 import { MAX_QUOTE_LENGTH, selectedPassage } from './passage.ts';
@@ -9,7 +15,12 @@ interface Point {
 }
 type Target =
   | { kind: 'selection'; passage: Passage; at: Point }
-  | { kind: 'highlight'; id: string; at: Point };
+  | {
+      kind: 'highlight';
+      id: string;
+      noteId: string | undefined;
+      at: Point;
+    };
 
 interface Props {
   text: RefObject<HTMLElement | null>;
@@ -17,12 +28,27 @@ interface Props {
   failed: boolean;
   onAdd: (passage: Passage, done: () => void) => void;
   onRemove: (id: string, done: () => void) => void;
+  canMap: (passage: Passage) => boolean;
+  onMap: (passage: Passage) => void;
+  onNote: (passage: Passage) => void;
+  onOpenNote: (id: string) => void;
 }
 
-/** O botão que aparece junto do texto selecionado, ou de um destaque clicado. */
-export function Highlighter({ text, busy, failed, onAdd, onRemove }: Props) {
+/** Os botões que aparecem junto do texto selecionado, ou de um destaque clicado. */
+export function Highlighter({
+  text,
+  busy,
+  failed,
+  onAdd,
+  onRemove,
+  canMap,
+  onMap,
+  onNote,
+  onOpenNote,
+}: Props) {
   const [target, setTarget] = useState<Target | null>(null);
   const close = () => setTarget(null);
+  const openNote = useEffectEvent(onOpenNote);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -45,11 +71,14 @@ export function Highlighter({ text, busy, failed, onAdd, onRemove }: Props) {
     const onClick = (event: MouseEvent) => {
       if (!(event.target instanceof Element)) return;
       if (event.target.closest('.highlighter')) return;
-      const mark = event.target.closest<HTMLElement>('mark[data-highlight]');
-      if (mark?.dataset.highlight && document.getSelection()?.isCollapsed) {
-        const at = below(mark);
-        setTarget({ kind: 'highlight', id: mark.dataset.highlight, at });
+      const mark = event.target.closest<HTMLElement>(
+        '[data-highlight], [data-note]',
+      );
+      const { highlight: id, note: noteId } = mark?.dataset ?? {};
+      if (mark && id && document.getSelection()?.isCollapsed) {
+        setTarget({ kind: 'highlight', id, noteId, at: below(mark) });
       } else {
+        if (noteId && document.getSelection()?.isCollapsed) openNote(noteId);
         setTarget((old) => (old?.kind === 'highlight' ? null : old));
       }
     };
@@ -68,6 +97,10 @@ export function Highlighter({ text, busy, failed, onAdd, onRemove }: Props) {
   }, [text]);
 
   if (!target) return null;
+  const unselect = () => {
+    document.getSelection()?.removeAllRanges();
+    close();
+  };
   const position = {
     '--x': `${target.at.x}px`,
     '--y': `${target.at.y}px`,
@@ -79,7 +112,7 @@ export function Highlighter({ text, busy, failed, onAdd, onRemove }: Props) {
   return (
     <div className="highlighter" style={position}>
       {tooLong ? (
-        <p>Too long to highlight. Choose a shorter passage.</p>
+        <p>This passage is too long. Choose a shorter one.</p>
       ) : (
         <button
           className="primary"
@@ -89,16 +122,50 @@ export function Highlighter({ text, busy, failed, onAdd, onRemove }: Props) {
           onClick={() => {
             if (target.kind === 'highlight') onRemove(target.id, close);
             else {
-              onAdd(target.passage, () => {
-                document.getSelection()?.removeAllRanges();
-                close();
-              });
+              onAdd(target.passage, unselect);
             }
           }}
         >
           {target.kind === 'highlight' ? 'Remove highlight' : 'Highlight'}
         </button>
       )}
+      {target.kind === 'highlight' && target.noteId && (
+        <button
+          onClick={() => {
+            onOpenNote(target.noteId!);
+            close();
+          }}
+        >
+          Open note
+        </button>
+      )}
+      {!tooLong && target.kind === 'selection' && (
+        <button
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => {
+            onNote(target.passage);
+            unselect();
+          }}
+        >
+          Add note
+        </button>
+      )}
+      {!tooLong &&
+        target.kind === 'selection' &&
+        canMap(target.passage) &&
+        (target.passage.startBlockId === target.passage.endBlockId ? (
+          <button
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => {
+              onMap(target.passage);
+              unselect();
+            }}
+          >
+            Add to map
+          </button>
+        ) : (
+          <p>To add to the map, select within one paragraph.</p>
+        ))}
       {failed && <p role="alert">That wasn’t saved. Try again.</p>}
     </div>
   );

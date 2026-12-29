@@ -1,3 +1,4 @@
+import { isModelId, KEY_NAMES, type ModelId, modelInfo } from '@atlas/ai';
 import { readDatabaseUrl } from '@atlas/db';
 
 export interface AuthConfig {
@@ -12,6 +13,13 @@ export interface AuthConfig {
 /** Onde ficam os arquivos originais: um bucket na nuvem ou uma pasta no computador. */
 export type FilesConfig = { bucket: string } | { dir: string };
 
+export interface AiConfig {
+  model: ModelId;
+  apiKey: string;
+  /** Teto de cada pessoa por mês, em dólares. */
+  monthlyLimitUsd: number;
+}
+
 export interface Config {
   port: number;
   databaseUrl: string;
@@ -19,6 +27,8 @@ export interface Config {
   webDir: string | undefined;
   files: FilesConfig;
   auth: AuthConfig;
+  /** Sem ele, o Atlas funciona e só o Book Map fica desligado. */
+  ai: AiConfig | undefined;
 }
 
 /** Valida o ambiente na subida, para falhar no deploy e não na primeira requisição. */
@@ -34,6 +44,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     webDir: env.WEB_DIR || undefined,
     files: loadFilesConfig(env),
     auth: loadAuthConfig(env),
+    ai: loadAiConfig(env),
   };
 }
 
@@ -42,6 +53,26 @@ function loadFilesConfig(env: NodeJS.ProcessEnv): FilesConfig {
   if (env.FILES_DIR) return { dir: env.FILES_DIR };
   // Sem padrão: no Cloud Run, uma pasta some quando o serviço desliga.
   throw new Error('Defina FILES_BUCKET ou FILES_DIR');
+}
+
+function loadAiConfig(env: NodeJS.ProcessEnv): AiConfig | undefined {
+  const model = env.AI_MODEL?.trim();
+  if (!model) return undefined;
+  if (!isModelId(model)) throw new Error('AI_MODEL não é um modelo conhecido');
+  const info = modelInfo(model);
+  // Os livros das pessoas não podem ir para um provedor que aprende com eles.
+  if (!info.keepsTextPrivate) {
+    throw new Error('AI_MODEL só serve para testes com textos públicos');
+  }
+  const monthlyLimitUsd = Number(env.AI_MONTHLY_LIMIT_USD ?? 3);
+  if (!(monthlyLimitUsd > 0 && monthlyLimitUsd <= 100)) {
+    throw new Error('AI_MONTHLY_LIMIT_USD precisa estar entre 0 e 100');
+  }
+  return {
+    model,
+    apiKey: required(env, KEY_NAMES[info.provider]),
+    monthlyLimitUsd,
+  };
 }
 
 function loadAuthConfig(env: NodeJS.ProcessEnv): AuthConfig {

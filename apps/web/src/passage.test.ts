@@ -77,10 +77,12 @@ it('divide um destaque pelos parágrafos que ele atravessa', () => {
     endOffset: 2,
     quote: 'dois\ntrês\nqu',
   };
-  expect([...marksByBlock(sections, [highlight])]).toEqual([
-    ['a', [{ id: 'h', start: 3, end: 7 }]],
-    ['b', [{ id: 'h', start: 0, end: 4 }]],
-    ['c', [{ id: 'h', start: 0, end: 2 }]],
+  expect([
+    ...marksByBlock(sections, [{ ...highlight, kind: 'highlight' }]),
+  ]).toEqual([
+    ['a', [{ id: 'h', kind: 'highlight', start: 3, end: 7 }]],
+    ['b', [{ id: 'h', kind: 'highlight', start: 0, end: 4 }]],
+    ['c', [{ id: 'h', kind: 'highlight', start: 0, end: 2 }]],
   ]);
 });
 
@@ -88,8 +90,8 @@ it('destaques que se cruzam não repetem nem perdem texto', () => {
   const parts = splitText(
     'abcdef',
     [
-      { id: 'x', start: 1, end: 4 },
-      { id: 'y', start: 3, end: 6 },
+      { id: 'x', kind: 'highlight', start: 1, end: 4 },
+      { id: 'y', kind: 'highlight', start: 3, end: 6 },
     ],
     [],
   );
@@ -104,7 +106,7 @@ it('destaques que se cruzam não repetem nem perdem texto', () => {
 it('um destaque que começa no meio de um itálico mantém os dois', () => {
   const parts = splitText(
     'abcd',
-    [{ id: 'x', start: 1, end: 3 }],
+    [{ id: 'x', kind: 'highlight', start: 1, end: 3 }],
     [
       { style: 'italic', start: 0, end: 2 },
       { style: 'bold', start: 3, end: 4 },
@@ -115,5 +117,21 @@ it('um destaque que começa no meio de um itálico mantém os dois', () => {
     ['b', 'x', true, false],
     ['c', 'x', false, false],
     ['d', undefined, false, true],
+  ]);
+});
+
+it('uma nota sobre parte de um destaque mantém os dois', () => {
+  const parts = splitText(
+    'abc',
+    [
+      { id: 'h', kind: 'highlight', start: 0, end: 2 },
+      { id: 'n', kind: 'note', start: 1, end: 3 },
+    ],
+    [],
+  );
+  expect(parts.map((p) => [p.text, p.highlightId, p.noteId])).toEqual([
+    ['a', 'h', undefined],
+    ['b', 'h', 'n'],
+    ['c', undefined, 'n'],
   ]);
 });

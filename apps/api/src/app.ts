@@ -5,7 +5,9 @@ import { compress } from 'hono/compress';
 import { secureHeaders } from 'hono/secure-headers';
 
 import { type Auth, CLIENT_IP_HEADER, isAllowed } from './auth.ts';
+import { type Ai, bookMapRoutes } from './book-map.ts';
 import type { FileStore } from './files.ts';
+import { noteRoutes } from './notes.ts';
 import { readingRoutes } from './reading.ts';
 import { sourceRoutes } from './sources.ts';
 
@@ -16,12 +18,21 @@ interface Deps {
   allowedEmails: ReadonlySet<string>;
   /** Pasta com o build do React. Em dev fica vazia, porque o Vite serve a tela. */
   webDir?: string | undefined;
+  /** Vazio enquanto não houver um modelo configurado. */
+  ai?: Ai | undefined;
 }
 
 type User = Auth['$Infer']['Session']['user'];
 
 /** Monta as rotas sem abrir porta, para os testes chamarem o app direto. */
-export function createApp({ db, files, auth, allowedEmails, webDir }: Deps) {
+export function createApp({
+  db,
+  files,
+  auth,
+  allowedEmails,
+  webDir,
+  ai,
+}: Deps) {
   const app = new Hono<{ Variables: { user: User } }>();
 
   // O navegador só roda scripts do próprio Atlas, o que limita um XSS.
@@ -72,6 +83,8 @@ export function createApp({ db, files, auth, allowedEmails, webDir }: Deps) {
 
   app.route('/api/sources', sourceRoutes(db, files));
   app.route('/api/sources', readingRoutes(db));
+  app.route('/api/sources', noteRoutes(db));
+  app.route('/api/sources', bookMapRoutes(db, ai));
 
   // Um endereço errado da API não pode devolver a página.
   app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));

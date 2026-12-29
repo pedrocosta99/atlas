@@ -7,7 +7,7 @@ import {
   type TextFormat,
   UnreadableFileError,
 } from '@atlas/rag';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 
@@ -15,7 +15,8 @@ import type { FileStore } from './files.ts';
 import { sectionWithParts } from './sections.ts';
 import { toUuid } from './uuid.ts';
 
-const { sources, sections, blocks, readingPositions } = schema;
+const { sources, sections, blocks, notePassages, notes, readingPositions } =
+  schema;
 
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_FIELD_LENGTH = 500;
@@ -203,10 +204,40 @@ export function sourceRoutes(db: Db, files: FileStore) {
   });
 
   app.delete('/:id', async (c) => {
-    const [source] = await db
-      .delete(sources)
-      .where(ownSource(c.get('user').id, c.req.param('id'), 'delete'))
-      .returning({ fileKey: sources.fileKey });
+    const userId = c.get('user').id;
+    const mine = ownSource(userId, c.req.param('id'), 'delete');
+    const source = await db.transaction(async (tx) => {
+      // As notas dos outros ficam, mas sem as palavras de um livro que já não era
+      // compartilhado. Travar o livro impede que isso mude no meio.
+      const [found] = await tx
+        .select({ id: sources.id, visibility: sources.visibility })
+        .from(sources)
+        .where(mine)
+        .for('update');
+      if (!found) return undefined;
+      if (found.visibility === 'private') {
+        await tx
+          .update(notePassages)
+          .set({ quote: '' })
+          .where(
+            and(
+              eq(notePassages.sourceId, found.id),
+              inArray(
+                notePassages.noteId,
+                tx
+                  .select({ id: notes.id })
+                  .from(notes)
+                  .where(ne(notes.userId, userId)),
+              ),
+            ),
+          );
+      }
+      const [deleted] = await tx
+        .delete(sources)
+        .where(eq(sources.id, found.id))
+        .returning({ fileKey: sources.fileKey });
+      return deleted;
+    });
     if (!source) return c.json({ error: 'not_found' }, 404);
     await files.delete(source.fileKey);
     return c.body(null, 204);

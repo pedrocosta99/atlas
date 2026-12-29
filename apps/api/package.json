@@ -10,6 +10,7 @@
     "test": "vitest run --hookTimeout=60000"
   },
   "dependencies": {
+    "@atlas/ai": "workspace:*",
     "@atlas/db": "workspace:*",
     "@atlas/rag": "workspace:*",
     "@hono/node-server": "^2.1.13",

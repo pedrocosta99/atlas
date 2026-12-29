@@ -1,28 +1,53 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 
 import {
   type Book,
   type Highlight,
+  type Passage,
   type Reading,
   type Section,
   setByAuthor,
   setSectionRead,
 } from './api.ts';
+import { ChapterMapPanel } from './chapter-map.tsx';
+import { type NoteDraft, Notes } from './notes.tsx';
 
-const TABS = ['Notes', 'Reading', 'Links'] as const;
-type Tab = (typeof TABS)[number];
+const TABS = ['Notes', 'Reading', 'Map', 'Links'] as const;
+export type Tab = (typeof TABS)[number];
 
 interface Props {
+  tab: Tab;
+  onTab: (tab: Tab) => void;
   book: Book;
   reading: Reading;
   section: Section | undefined;
   onGoTo: (highlight: Highlight) => void;
   onRemove: (id: string) => void;
+  onGoToBlock: (blockId: string) => void;
+  passage: Passage | null;
+  onPassageDone: () => void;
+  noteDraft: NoteDraft | null;
+  onNoteDraft: (draft: NoteDraft | null) => void;
+  openedNote: { id: string } | null;
+  onGoToPassage: (passage: Passage) => void;
 }
 
-export function Study({ book, reading, section, onGoTo, onRemove }: Props) {
-  const [tab, setTab] = useState<Tab>('Reading');
+export function Study({
+  tab,
+  onTab,
+  book,
+  reading,
+  section,
+  onGoTo,
+  onRemove,
+  onGoToBlock,
+  passage,
+  onPassageDone,
+  noteDraft,
+  onNoteDraft,
+  openedNote,
+  onGoToPassage,
+}: Props) {
   return (
     <aside className="study" aria-label="Study">
       <div role="tablist" aria-label="Study panel">
@@ -33,7 +58,7 @@ export function Study({ book, reading, section, onGoTo, onRemove }: Props) {
             id={`tab-${name}`}
             aria-selected={tab === name}
             aria-controls="tab-panel"
-            onClick={() => setTab(name)}
+            onClick={() => onTab(name)}
           >
             {name}
           </button>
@@ -41,15 +66,28 @@ export function Study({ book, reading, section, onGoTo, onRemove }: Props) {
       </div>
       <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`}>
         {tab === 'Notes' && (
-          <p>
-            Your notes on this book will live here. They come in a later step.
-          </p>
+          <Notes
+            book={book}
+            draft={noteDraft}
+            onDraft={onNoteDraft}
+            opened={openedNote}
+            onGoToPassage={onGoToPassage}
+          />
         )}
         {tab === 'Links' && (
           <p>
             Related passages from other authors, and from your own notes, will
             appear here. They come in a later step.
           </p>
+        )}
+        {tab === 'Map' && section && (
+          <ChapterMapPanel
+            book={book}
+            section={section}
+            onGoToBlock={onGoToBlock}
+            passage={passage}
+            onPassageDone={onPassageDone}
+          />
         )}
         {tab === 'Reading' && (
           <>

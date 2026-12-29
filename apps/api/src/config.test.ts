@@ -56,4 +56,30 @@ describe('loadConfig', () => {
     expect(load).toThrow('32 caracteres');
     expect(load).not.toThrow('curto');
   });
+
+  it('sem modelo, o Atlas sobe com o Book Map desligado', () => {
+    expect(loadConfig(env).ai).toBeUndefined();
+  });
+
+  it('com modelo, exige a chave dele e um teto de gasto', () => {
+    const ai = { ...env, AI_MODEL: 'claude-haiku-5-5' };
+    expect(() => loadConfig(ai)).toThrow('ANTHROPIC_API_KEY');
+    const ready = { ...ai, ANTHROPIC_API_KEY: 'k' };
+    expect(loadConfig(ready).ai?.monthlyLimitUsd).toBe(3);
+    for (const AI_MONTHLY_LIMIT_USD of ['', '0', 'x', '1000']) {
+      expect(() => loadConfig({ ...ready, AI_MONTHLY_LIMIT_USD })).toThrow(
+        'AI_MONTHLY_LIMIT_USD',
+      );
+    }
+    expect(() => loadConfig({ ...ready, AI_MODEL: 'toString' })).toThrow(
+      'AI_MODEL',
+    );
+  });
+
+  it('não deixa os livros irem para um modelo que aprende com eles', () => {
+    const AI_MODEL = 'gemini-3.5-flash-lite-free';
+    expect(() =>
+      loadConfig({ ...env, AI_MODEL, GOOGLE_GENERATIVE_AI_API_KEY: 'k' }),
+    ).toThrow('textos públicos');
+  });
 });
