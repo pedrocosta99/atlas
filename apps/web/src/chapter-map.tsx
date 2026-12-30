@@ -20,11 +20,15 @@ import {
   type MapPoint,
   type Passage,
   type PointDraft,
+  type PointReview,
+  reviewMap,
+  reviewMapPoint,
   type Section,
   updateMapPoint,
 } from './api.ts';
 import { dollars } from './format.ts';
 import { MapPointForm } from './map-point-form.tsx';
+import { MapReviewer, PointReviewer } from './map-review.tsx';
 
 interface Props {
   book: Book;
@@ -100,6 +104,7 @@ function SectionMap({
   onPassageDone,
 }: Props) {
   const [removing, setRemoving] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const queryClient = useQueryClient();
   const key = ['map', book.id, section.id];
   const refresh = () =>
@@ -172,9 +177,30 @@ function SectionMap({
           onClose={onPassageDone}
         />
       )}
+      {map?.review && (
+        <button
+          className="review-toggle"
+          aria-pressed={reviewing}
+          onClick={() => setReviewing(!reviewing)}
+        >
+          {reviewing ? 'Finish evaluating' : 'Evaluate this map'}
+        </button>
+      )}
+      {map && reviewing && (
+        <p className="hint">
+          For each point, does its quote support what the AI wrote? Rate the
+          good ones too. Your ratings save as you tap, and stay if you make a
+          new map.
+        </p>
+      )}
       {map ? (
         <Points
           map={map}
+          reviewing={reviewing}
+          onReview={async (id, review) => {
+            await reviewMapPoint(book.id, id, review);
+            await refresh();
+          }}
           language={book.language}
           onGoToBlock={onGoToBlock}
           onUpdate={async (id, draft) => {
@@ -194,6 +220,18 @@ function SectionMap({
             the book.
           </p>
         )
+      )}
+      {map?.review && reviewing && (
+        <MapReviewer
+          // Um mapa refeito começa outra avaliação.
+          key={map.createdAt}
+          review={map.review}
+          points={map.points}
+          onSave={async (review) => {
+            await reviewMap(book.id, section.id, review);
+            await refresh();
+          }}
+        />
       )}
       {last?.status === 'pending' ? (
         <p role="status">
@@ -273,11 +311,15 @@ const GROUPS = [
 function Points({
   map,
   language,
+  reviewing,
+  onReview,
   onGoToBlock,
   onUpdate,
   onRemove,
 }: {
   map: BookMap;
+  reviewing: boolean;
+  onReview: (id: string, review: PointReview) => Promise<void>;
   language: string | null;
   onGoToBlock: Props['onGoToBlock'];
   onUpdate: (id: string, draft: PointDraft) => Promise<void>;
@@ -304,6 +346,8 @@ function Points({
                   key={point.id}
                   point={point}
                   language={language}
+                  reviewing={reviewing}
+                  onReview={(review) => onReview(point.id, review)}
                   onGoToBlock={onGoToBlock}
                   onUpdate={(draft) => onUpdate(point.id, draft)}
                   onRemove={() => onRemove(point.id)}
@@ -320,11 +364,15 @@ function Points({
 function PointItem({
   point,
   language,
+  reviewing,
+  onReview,
   onGoToBlock,
   onUpdate,
   onRemove,
 }: {
   point: MapPoint;
+  reviewing: boolean;
+  onReview: (review: PointReview) => Promise<void>;
   language: string | null;
   onGoToBlock: Props['onGoToBlock'];
   onUpdate: (draft: PointDraft) => Promise<void>;
@@ -364,6 +412,9 @@ function PointItem({
       >
         {point.quote}
       </button>
+      {reviewing && point.ai && (
+        <PointReviewer ai={point.ai} edited={point.yours} onSave={onReview} />
+      )}
       <div className="point-actions">
         {point.yours && <span className="hint">Yours</span>}
         <button

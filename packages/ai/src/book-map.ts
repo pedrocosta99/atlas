@@ -62,6 +62,12 @@ const answer = z.object({
 });
 export type Answer = z.infer<typeof answer>;
 
+/**
+ * Muda junto com as instruções, para as avaliações saberem o que estão comparando.
+ * Um teste falha se o texto mudar e este número não.
+ */
+export const PROMPT_VERSION = 1;
+
 const INSTRUCTIONS = `You map the argument of one chapter for a reader who studies philosophy and psychoanalysis. The map helps them see how the chapter argues; it does not replace reading it.
 
 You get the chapter as numbered paragraphs. Return a list of points, in this order:

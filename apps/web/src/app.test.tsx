@@ -513,9 +513,17 @@ describe('leitura', () => {
       blockId: 'b2',
       quote: 'dois',
       yours: false,
+      ai: {
+        kind: 'concept',
+        term: 'das Unheimliche',
+        text: 'What was once familiar.',
+        rating: null as string | null,
+        comment: '',
+      },
     };
+    const REVIEW = { rating: null as string | null, missing: '' };
     const MAPPED = {
-      map: { dropped: 1, points: [POINT] },
+      map: { dropped: 1, points: [POINT], review: REVIEW },
       offer: OFFER,
       obstacle: null,
     };
@@ -655,6 +663,67 @@ describe('leitura', () => {
       await select('três', 'três');
       await button('Highlight');
       expect(screen.queryByRole('button', { name: 'Add to map' })).toBeNull();
+    });
+
+    it('avalia cada ponto com um toque, e o mapa inteiro', async () => {
+      let ai = POINT.ai;
+      let review = REVIEW;
+      let works = false;
+      await openMap(BOOK, {
+        '/api/sources/freud/maps': () => Response.json(['s1']),
+        [url]: () =>
+          Response.json({
+            ...MAPPED,
+            map: {
+              dropped: 0,
+              points: [
+                { ...POINT, text: 'My version.', yours: true, ai },
+                { ...POINT, id: 'p2', text: 'Mine.', yours: true, ai: null },
+              ],
+              review,
+            },
+          }),
+        'PUT /api/sources/freud/map-points/p1/review': (init?: RequestInit) => {
+          if (!works) return failure(500, 'unknown');
+          ai = { ...ai, ...(JSON.parse(init?.body as string) as typeof ai) };
+          return new Response(null, { status: 204 });
+        },
+        [`PUT ${url}/review`]: (init?: RequestInit) => {
+          review = JSON.parse(init?.body as string) as typeof REVIEW;
+          return new Response(null, { status: 204 });
+        },
+      });
+      expect(screen.queryByRole('button', { name: 'Partly' })).toBeNull();
+      fireEvent.click(await button('Evaluate this map'));
+      // Só o ponto da IA se avalia, pelo que ela escreveu.
+      expect(screen.getByText(/The AI wrote:.*once familiar/)).toBeTruthy();
+      expect(screen.getByText('0 of 1 points rated')).toBeTruthy();
+
+      const pressed = async (name: string) =>
+        (await button(name)).getAttribute('aria-pressed');
+      fireEvent.click(await button('Partly'));
+      expect(await screen.findByRole('alert')).toBeTruthy();
+      expect(await pressed('Partly')).toBe('false');
+      works = true;
+      fireEvent.click(await button('Partly'));
+      expect(await screen.findByText('1 of 1 points rated')).toBeTruthy();
+      expect(await pressed('Partly')).toBe('true');
+
+      fireEvent.click(await button('Add a comment'));
+      const comment = screen.getByLabelText('Comment');
+      fireEvent.change(comment, { target: { value: 'Too strong.' } });
+      fireEvent.click(await button('Save'));
+      expect(await screen.findByText(/Your comment: Too strong/)).toBeTruthy();
+      expect(ai).toMatchObject({ rating: 'partly', comment: 'Too strong.' });
+
+      fireEvent.click(await button('Mixed'));
+      await vi.waitFor(() => expect(review.rating).toBe('mixed'));
+      const missing = screen.getByLabelText('What is missing?');
+      fireEvent.change(missing, { target: { value: 'The condition.' } });
+      fireEvent.click(await button('Save'));
+      await vi.waitFor(() =>
+        expect(review).toEqual({ rating: 'mixed', missing: 'The condition.' }),
+      );
     });
 
     it('só remove o mapa depois de confirmar', async () => {

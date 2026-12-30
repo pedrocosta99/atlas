@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { APICallError } from 'ai';
 import { describe, expect, it } from 'vitest';
 
@@ -8,6 +10,7 @@ import {
   type Chapter,
   checkPoints,
   mapChapter,
+  PROMPT_VERSION,
 } from './book-map.ts';
 import { costInMicros, modelInfo } from './models.ts';
 import { findQuote } from './quote.ts';
@@ -149,4 +152,11 @@ it('calcula o custo, com o preço maior para pedidos longos', () => {
   expect(cost(100_000, 1000)).toBe(10_500);
   expect(cost(100_001, 1000)).toBe(52_501);
   expect(cost(1, 0)).toBe(1);
+});
+
+it('instruções novas pedem um número de versão novo', () => {
+  const text = bookMapPrompt(chapter).instructions;
+  const hash = createHash('sha256').update(text).digest('hex').slice(0, 12);
+  // Mudou as instruções? Aumente PROMPT_VERSION e troque os dois valores aqui.
+  expect([PROMPT_VERSION, hash]).toEqual([1, '04d21a9e4118']);
 });
