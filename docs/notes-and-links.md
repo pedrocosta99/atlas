@@ -5,8 +5,8 @@ Approved by the user on 2026-12-29. Follows the Book Map of one chapter. Words i
 ## Order of work
 
 1. ✅ **Notes** in the reader: from a **passage** or free, saved while typing, listed in the Notes tab in the book's order. A mark in the text opens the note.
-2. ⬜ **Evaluate a map**, before choosing the model.
-3. ⬜ **Metrics page**, for the administrator only.
+2. ✅ **Evaluate a map**, before choosing the model.
+3. ✅ **Metrics page**, for the administrator only.
 4. ⬜ **Notes** page: notes from every book, word search, several passages in one note.
 5. ⬜ **Links**, starting with the user's answer key of about 15 passages.
 
@@ -23,7 +23,9 @@ The map of a whole book waits for the choice of model.
 ## Evaluate a map
 
 - Each point: *Supported*, *Partly* or *Not supported*, with an optional comment.
-- The whole map: a rating and "What is missing?". Only a reader can notice what was left out.
+- One button on the map turns on the ratings, and each point is rated with one tap.
+- Ratings stay when the map is made again or removed. If the book is removed, the numbers and the person's comments stay, without the book's words.
+- The whole map: *Good*, *Mixed* or *Poor*, and "What is missing?". Only a reader can notice what was left out.
 - Each map records the model and the version of the instructions that made it. The AI's original point is kept when the person edits or removes it, to compare them.
 - The instructions never change by themselves. Repeated problems lead to a proposed rule, tested on chapters that were not used to write it, and kept only if the maps improve. The chapters reserved for the blind test are never used for this.
 
@@ -31,7 +33,7 @@ The map of a whole book waits for the choice of model.
 
 - Only for the accounts in `ADMIN_EMAILS`, which must also be allowed to sign in. The address is set in the environment and never written in this public repository. Everyone else gets "not found".
 - For each model and version of the instructions: maps made, points rated, share supported, partly and not supported, quotes dropped, points edited or removed, failures, cost per map and cost this month.
-- It always shows how many ratings are behind a number: 3 ratings prove little.
+- It always shows how many ratings are behind a number: 3 ratings prove little. Below 30, it says there are too few to compare.
 - Numbers only for other people: never their notes, book titles, passages or comments. The administrator sees their own comments.
 
 ## Links

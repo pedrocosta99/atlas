@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import {
   type BookMap,
   BookMapError,
@@ -6,6 +8,7 @@ import {
   expectedUsage,
   mapChapter,
   type ModelInfo,
+  PROMPT_VERSION,
   type Usage,
 } from '@atlas/ai';
 import { accessFor, type Db, schema } from '@atlas/db';
@@ -15,7 +18,16 @@ import { Hono } from 'hono';
 import { sectionWithParts } from './sections.ts';
 import { toUuid } from './uuid.ts';
 
-const { aiUsage, blocks, bookMapPoints, bookMaps, sections, sources } = schema;
+const {
+  aiUsage,
+  blocks,
+  bookMapPoints,
+  bookMaps,
+  mapRunPoints,
+  mapRuns,
+  sections,
+  sources,
+} = schema;
 
 export interface Ai {
   /** Guardado com cada mapa e cada gasto. */
@@ -31,6 +43,7 @@ const MAX_LETTERS = 250_000;
 // Folga para três frases longas; a tela usa os mesmos limites.
 const MAX_POINT_LENGTH = 2000;
 const MAX_TERM_LENGTH = 200;
+const MAX_COMMENT_LENGTH = 2000;
 
 type Obstacle =
   | 'not_configured'
@@ -85,8 +98,11 @@ export function bookMapRoutes(db: Db, ai: Ai | undefined) {
         model: bookMaps.model,
         dropped: bookMaps.dropped,
         createdAt: bookMaps.createdAt,
+        // O Drizzle devolve nulo se a primeira coluna for nula, e a nota pode ser.
+        review: { missing: mapRuns.missing, rating: mapRuns.rating },
       })
       .from(bookMaps)
+      .leftJoin(mapRuns, eq(mapRuns.id, bookMaps.runId))
       .where(
         and(
           eq(bookMaps.sourceId, sourceId),
@@ -105,8 +121,17 @@ export function bookMapRoutes(db: Db, ai: Ai | undefined) {
         blockId: bookMapPoints.blockId,
         quote: bookMapPoints.quote,
         yours: bookMapPoints.yours,
+        // Vazio num ponto que a própria pessoa escreveu: não há o que avaliar.
+        ai: {
+          kind: mapRunPoints.kind,
+          term: mapRunPoints.term,
+          text: mapRunPoints.text,
+          rating: mapRunPoints.rating,
+          comment: mapRunPoints.comment,
+        },
       })
       .from(bookMapPoints)
+      .leftJoin(mapRunPoints, eq(mapRunPoints.id, bookMapPoints.id))
       .innerJoin(blocks, eq(blocks.id, bookMapPoints.blockId))
       .where(eq(bookMapPoints.mapId, id))
       // Um ponto da pessoa divide a posição com outro: aí vale a ordem do livro.
@@ -137,6 +162,13 @@ export function bookMapRoutes(db: Db, ai: Ai | undefined) {
           .where(editableMaps(userId)),
       ),
     );
+
+  /** Um ponto que a pessoa escreveu não tem original, e nada muda. */
+  const recordChange = (
+    tx: Pick<Db, 'update'>,
+    id: string,
+    change: 'edited' | 'removed',
+  ) => tx.update(mapRunPoints).set({ change }).where(eq(mapRunPoints.id, id));
 
   const spentThisMonth = async (tx: Pick<Db, 'select'>, userId: string) => {
     const [row] = await tx
@@ -188,9 +220,33 @@ export function bookMapRoutes(db: Db, ai: Ai | undefined) {
       .where(eq(aiUsage.id, usageId));
 
   /** Troca os pontos do modelo e mantém os que a pessoa escreveu ou corrigiu. */
-  const save = (userId: string, at: Address, model: string, map: BookMap) =>
+  const save = (
+    userId: string,
+    at: Address,
+    { model, runId }: { model: string; runId: string },
+    map: BookMap,
+  ) =>
     db.transaction(async (tx) => {
-      const made = { model, dropped: map.dropped, createdAt: new Date() };
+      const { dropped } = map;
+      const made = { model, runId, dropped, createdAt: new Date() };
+      const points = map.points.map((point) => ({
+        ...point,
+        id: randomUUID(),
+      }));
+      await tx
+        .update(mapRuns)
+        .set({ status: 'done', dropped })
+        .where(eq(mapRuns.id, runId));
+      await tx.insert(mapRunPoints).values(
+        points.map(({ id, kind, term, text, quote }) => ({
+          id,
+          runId,
+          kind,
+          term,
+          text,
+          quote,
+        })),
+      );
       const [row] = await tx
         .insert(bookMaps)
         .values({ ...at, userId, ...made })
@@ -206,7 +262,8 @@ export function bookMapRoutes(db: Db, ai: Ai | undefined) {
           and(eq(bookMapPoints.mapId, row.id), eq(bookMapPoints.yours, false)),
         );
       await tx.insert(bookMapPoints).values(
-        map.points.map((point, position) => ({
+        points.map((point, position) => ({
+          id: point.id,
           mapId: row.id,
           sourceId: at.sourceId,
           position,
@@ -269,6 +326,17 @@ export function bookMapRoutes(db: Db, ai: Ai | undefined) {
     const usageId = await reserve(userId, ai, expectedUsage(chapter).max);
     if (!usageId) return c.json({ error: 'limit_reached' }, 429);
 
+    const [run] = await db
+      .insert(mapRuns)
+      .values({
+        userId,
+        usageId,
+        sourceId: at.sourceId,
+        promptVersion: PROMPT_VERSION,
+      })
+      .returning({ id: mapRuns.id });
+    if (!run) throw new Error('O pedido não foi registrado');
+
     let map;
     try {
       map = await mapChapter(ai.model, chapter);
@@ -276,12 +344,16 @@ export function bookMapRoutes(db: Db, ai: Ai | undefined) {
       if (!(error instanceof BookMapError)) throw error;
       // Sem saber o que foi cobrado, fica o máximo que estava separado.
       if (error.usage) await settle(usageId, ai, error.usage);
+      await db
+        .update(mapRuns)
+        .set({ status: 'failed' })
+        .where(eq(mapRuns.id, run.id));
       // Só o tipo do erro: a mensagem pode trazer partes do livro.
       console.error(`Book Map falhou (${ai.id}): ${nameOf(error.cause)}`);
       return c.json({ error: 'model_failed' }, 502);
     }
     await settle(usageId, ai, map.usage);
-    await save(userId, at, ai.id, map);
+    await save(userId, at, { model: ai.id, runId: run.id }, map);
     return c.json({ map: await findMap(userId, at) }, 201);
   });
 
@@ -346,21 +418,78 @@ export function bookMapRoutes(db: Db, ai: Ai | undefined) {
   app.patch('/:id/map-points/:pointId', async (c) => {
     const point = readPoint(await c.req.json().catch(() => null));
     if (!point) return c.json({ error: 'invalid' }, 400);
-    const [changed] = await db
-      .update(bookMapPoints)
-      .set({ ...point, yours: true })
-      .where(ownPoint(c.get('user').id, c.req.param()))
-      .returning({ id: bookMapPoints.id });
+    const changed = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(bookMapPoints)
+        .set({ ...point, yours: true })
+        .where(ownPoint(c.get('user').id, c.req.param()))
+        .returning({ id: bookMapPoints.id });
+      if (row) await recordChange(tx, row.id, 'edited');
+      return row;
+    });
     if (!changed) return c.json({ error: 'not_found' }, 404);
     return c.json(changed);
   });
 
   app.delete('/:id/map-points/:pointId', async (c) => {
-    const [deleted] = await db
-      .delete(bookMapPoints)
-      .where(ownPoint(c.get('user').id, c.req.param()))
-      .returning({ id: bookMapPoints.id });
+    const deleted = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .delete(bookMapPoints)
+        .where(ownPoint(c.get('user').id, c.req.param()))
+        .returning({ id: bookMapPoints.id });
+      if (row) await recordChange(tx, row.id, 'removed');
+      return row;
+    });
     if (!deleted) return c.json({ error: 'not_found' }, 404);
+    return c.body(null, 204);
+  });
+
+  /** O que a pessoa achou de um ponto da IA. Vale o texto original, mesmo se ela o corrigiu. */
+  app.put('/:id/map-points/:pointId/review', async (c) => {
+    const body: unknown = await c.req.json().catch(() => null);
+    const rating = readRating(body, schema.pointRating.enumValues);
+    const comment = readComment(body, 'comment');
+    if (rating === undefined || comment === undefined) {
+      return c.json({ error: 'invalid' }, 400);
+    }
+    const mine = db
+      .select({ id: bookMapPoints.id })
+      .from(bookMapPoints)
+      .where(ownPoint(c.get('user').id, c.req.param()));
+    const [changed] = await db
+      .update(mapRunPoints)
+      .set({ rating, comment })
+      .where(inArray(mapRunPoints.id, mine))
+      .returning({ id: mapRunPoints.id });
+    if (!changed) return c.json({ error: 'not_found' }, 404);
+    return c.body(null, 204);
+  });
+
+  /** O que a pessoa achou do mapa inteiro. */
+  app.put('/:id/sections/:sectionId/map/review', async (c) => {
+    const body: unknown = await c.req.json().catch(() => null);
+    const rating = readRating(body, schema.mapRating.enumValues);
+    const missing = readComment(body, 'missing');
+    if (rating === undefined || missing === undefined) {
+      return c.json({ error: 'invalid' }, 400);
+    }
+    const at = addressOf(c.req.param());
+    const mine = db
+      .select({ id: bookMaps.runId })
+      .from(bookMaps)
+      .where(
+        and(
+          eq(bookMaps.sourceId, at.sourceId),
+          eq(bookMaps.sectionId, at.sectionId),
+          editableMaps(c.get('user').id),
+        ),
+      );
+    const [changed] = await db
+      .update(mapRuns)
+      .set({ rating, missing })
+      .where(inArray(mapRuns.id, mine))
+      .returning({ id: mapRuns.id });
+    if (!changed) return c.json({ error: 'not_found' }, 404);
     return c.body(null, 204);
   });
 
@@ -405,6 +534,22 @@ function readPoint(body: unknown) {
   const term = input.term.trim();
   if (!term || term.length > MAX_TERM_LENGTH) return undefined;
   return { kind, text, term };
+}
+
+/** Nulo desfaz a avaliação. */
+function readRating<T extends string>(
+  body: unknown,
+  ratings: readonly T[],
+): T | null | undefined {
+  const { rating } = (body ?? {}) as { rating?: unknown };
+  return rating === null ? null : ratings.find((r) => r === rating);
+}
+
+function readComment(body: unknown, name: string): string | undefined {
+  const value = ((body ?? {}) as Record<string, unknown>)[name];
+  if (typeof value !== 'string') return undefined;
+  const comment = value.trim();
+  return comment.length > MAX_COMMENT_LENGTH ? undefined : comment;
 }
 
 function readPassage(body: unknown) {

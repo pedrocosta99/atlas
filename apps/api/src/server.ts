@@ -14,6 +14,7 @@ const app = createApp({
   files: createFileStore(config.files),
   auth: createAuth(db, config.auth),
   allowedEmails: config.auth.allowedEmails,
+  adminEmails: config.adminEmails,
   webDir: config.webDir,
   ai: config.ai && {
     id: config.ai.model,

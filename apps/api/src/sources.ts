@@ -15,8 +15,16 @@ import type { FileStore } from './files.ts';
 import { sectionWithParts } from './sections.ts';
 import { toUuid } from './uuid.ts';
 
-const { sources, sections, blocks, notePassages, notes, readingPositions } =
-  schema;
+const {
+  blocks,
+  mapRunPoints,
+  mapRuns,
+  notePassages,
+  notes,
+  readingPositions,
+  sections,
+  sources,
+} = schema;
 
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_FIELD_LENGTH = 500;
@@ -232,6 +240,19 @@ export function sourceRoutes(db: Db, files: FileStore) {
             ),
           );
       }
+      // Dos mapas feitos deste livro ficam os números e os comentários, sem o texto.
+      await tx
+        .update(mapRunPoints)
+        .set({ term: '', text: '', quote: '' })
+        .where(
+          inArray(
+            mapRunPoints.runId,
+            tx
+              .select({ id: mapRuns.id })
+              .from(mapRuns)
+              .where(eq(mapRuns.sourceId, found.id)),
+          ),
+        );
       const [deleted] = await tx
         .delete(sources)
         .where(eq(sources.id, found.id))

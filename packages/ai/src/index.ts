@@ -7,6 +7,7 @@ export {
   type Paragraph,
   type Point,
   type PointKind,
+  PROMPT_VERSION,
 } from './book-map.ts';
 export {
   connect,

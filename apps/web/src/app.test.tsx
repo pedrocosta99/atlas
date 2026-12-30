@@ -101,6 +101,83 @@ it('mostra erro quando a API falha', async () => {
   expect(await button('Try again')).toBeTruthy();
 });
 
+describe('métricas', () => {
+  const VERSION = {
+    model: 'Claude Sonnet 5.6',
+    promptVersion: 1,
+    maps: 2,
+    failures: 0,
+    dropped: 1,
+    good: 1,
+    mixed: 0,
+    poor: 0,
+    points: 9,
+    supported: 3,
+    partly: 0,
+    unsupported: 0,
+    edited: 1,
+    removed: 0,
+    mapsCostUsd: 0.4,
+    monthCostUsd: 0.4,
+  };
+  const BUSY = {
+    ...VERSION,
+    promptVersion: 2,
+    points: 100,
+    supported: 92,
+    unsupported: 8,
+  };
+  const openAs = (admin: boolean, metrics: () => Response, url = '/metrics') =>
+    open(
+      {
+        '/api/me': () => Response.json({ ...ANA, admin }),
+        '/api/sources': () => Response.json([]),
+        '/api/admin/metrics': metrics,
+      },
+      url,
+    );
+
+  it('mostra quantas avaliações há por trás de cada número', async () => {
+    openAs(
+      true,
+      () =>
+        Response.json({
+          monthCostUsd: 0.8,
+          versions: [BUSY, VERSION],
+          comments: [
+            {
+              id: 'c1',
+              about: 'point',
+              model: VERSION.model,
+              promptVersion: 1,
+              rating: 'partly',
+              text: 'AI text.',
+              comment: 'Too strong.',
+            },
+          ],
+        }),
+      '/',
+    );
+    fireEvent.click(await screen.findByRole('link', { name: 'Metrics' }));
+    const row = await screen.findByRole('row', { name: /^Supported/ });
+    expect(row.textContent).toBe('Supported92% 92 of 100100% 3 of 3');
+    expect(screen.getAllByText('Too few to compare')).toHaveLength(1);
+    expect(screen.getAllByText('$0.20')).toHaveLength(2);
+    expect(screen.getByText('Too strong.')).toBeTruthy();
+    expect(screen.getByText(/On a point rated Partly/)).toBeTruthy();
+  });
+
+  it('para os outros, a página não existe', async () => {
+    const metrics = vi.fn(() => failure(404, 'not_found'));
+    openAs(false, metrics);
+    expect(await screen.findByText(/no page at this address/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Go to your library' }));
+    expect(await screen.findByText('Ana')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Metrics' })).toBeNull();
+    expect(metrics).not.toHaveBeenCalled();
+  });
+});
+
 const FREUD: LibrarySource = {
   id: 'freud',
   title: 'Jenseits des Lustprinzips',
@@ -513,9 +590,17 @@ describe('leitura', () => {
       blockId: 'b2',
       quote: 'dois',
       yours: false,
+      ai: {
+        kind: 'concept',
+        term: 'das Unheimliche',
+        text: 'What was once familiar.',
+        rating: null as string | null,
+        comment: '',
+      },
     };
+    const REVIEW = { rating: null as string | null, missing: '' };
     const MAPPED = {
-      map: { dropped: 1, points: [POINT] },
+      map: { dropped: 1, points: [POINT], review: REVIEW },
       offer: OFFER,
       obstacle: null,
     };
@@ -655,6 +740,67 @@ describe('leitura', () => {
       await select('três', 'três');
       await button('Highlight');
       expect(screen.queryByRole('button', { name: 'Add to map' })).toBeNull();
+    });
+
+    it('avalia cada ponto com um toque, e o mapa inteiro', async () => {
+      let ai = POINT.ai;
+      let review = REVIEW;
+      let works = false;
+      await openMap(BOOK, {
+        '/api/sources/freud/maps': () => Response.json(['s1']),
+        [url]: () =>
+          Response.json({
+            ...MAPPED,
+            map: {
+              dropped: 0,
+              points: [
+                { ...POINT, text: 'My version.', yours: true, ai },
+                { ...POINT, id: 'p2', text: 'Mine.', yours: true, ai: null },
+              ],
+              review,
+            },
+          }),
+        'PUT /api/sources/freud/map-points/p1/review': (init?: RequestInit) => {
+          if (!works) return failure(500, 'unknown');
+          ai = { ...ai, ...(JSON.parse(init?.body as string) as typeof ai) };
+          return new Response(null, { status: 204 });
+        },
+        [`PUT ${url}/review`]: (init?: RequestInit) => {
+          review = JSON.parse(init?.body as string) as typeof REVIEW;
+          return new Response(null, { status: 204 });
+        },
+      });
+      expect(screen.queryByRole('button', { name: 'Partly' })).toBeNull();
+      fireEvent.click(await button('Evaluate this map'));
+      // Só o ponto da IA se avalia, pelo que ela escreveu.
+      expect(screen.getByText(/The AI wrote:.*once familiar/)).toBeTruthy();
+      expect(screen.getByText('0 of 1 points rated')).toBeTruthy();
+
+      const pressed = async (name: string) =>
+        (await button(name)).getAttribute('aria-pressed');
+      fireEvent.click(await button('Partly'));
+      expect(await screen.findByRole('alert')).toBeTruthy();
+      expect(await pressed('Partly')).toBe('false');
+      works = true;
+      fireEvent.click(await button('Partly'));
+      expect(await screen.findByText('1 of 1 points rated')).toBeTruthy();
+      expect(await pressed('Partly')).toBe('true');
+
+      fireEvent.click(await button('Add a comment'));
+      const comment = screen.getByLabelText('Comment');
+      fireEvent.change(comment, { target: { value: 'Too strong.' } });
+      fireEvent.click(await button('Save'));
+      expect(await screen.findByText(/Your comment: Too strong/)).toBeTruthy();
+      expect(ai).toMatchObject({ rating: 'partly', comment: 'Too strong.' });
+
+      fireEvent.click(await button('Mixed'));
+      await vi.waitFor(() => expect(review.rating).toBe('mixed'));
+      const missing = screen.getByLabelText('What is missing?');
+      fireEvent.change(missing, { target: { value: 'The condition.' } });
+      fireEvent.click(await button('Save'));
+      await vi.waitFor(() =>
+        expect(review).toEqual({ rating: 'mixed', missing: 'The condition.' }),
+      );
     });
 
     it('só remove o mapa depois de confirmar', async () => {

@@ -38,6 +38,7 @@ afterEach(() => {
 
 interface AppOptions {
   emails?: string[];
+  admins?: string[];
   webDir?: string;
 }
 
@@ -45,7 +46,7 @@ function appFor(...emails: string[]) {
   return appWith({ emails });
 }
 
-function appWith({ emails = [INVITED], webDir }: AppOptions) {
+function appWith({ emails = [INVITED], admins = [], webDir }: AppOptions) {
   const allowedEmails = new Set(emails);
   const auth = createAuth(db, {
     baseUrl: BASE_URL,
@@ -59,7 +60,8 @@ function appWith({ emails = [INVITED], webDir }: AppOptions) {
     save: () => Promise.reject(new Error('não usado')),
     delete: () => Promise.reject(new Error('não usado')),
   };
-  return createApp({ db, files, auth, allowedEmails, webDir });
+  const adminEmails = new Set(admins);
+  return createApp({ db, files, auth, allowedEmails, adminEmails, webDir });
 }
 type App = ReturnType<typeof appFor>;
 
@@ -211,6 +213,7 @@ it('serve a tela com uma política que bloqueia scripts de fora', async () => {
     // O endereço de um livro abre a mesma página; um da API errado, não.
     const app = appWith({ webDir });
     expect(await (await app.request('/read/1')).text()).toBe('<h1>Atlas</h1>');
+    expect(await (await app.request('/metrics')).text()).toBe('<h1>Atlas</h1>');
     expect((await app.request('/outro')).status).toBe(404);
     const { cookie } = await login(app, INVITED);
     const missing = await app.request('/api/outro', { headers: { cookie } });
@@ -219,6 +222,29 @@ it('serve a tela com uma política que bloqueia scripts de fora', async () => {
   } finally {
     await rm(webDir, { recursive: true });
   }
+});
+
+it('só o administrador convidado vê as métricas', async () => {
+  const url = `${BASE_URL}/api/admin/metrics`;
+  const admin = appWith({ admins: [INVITED] });
+  expect((await admin.request(url)).status).toBe(401);
+  const { cookie } = await login(admin, INVITED);
+  const get = (app: App) => app.request(url, { headers: { cookie } });
+  expect((await get(admin)).status).toBe(200);
+  expect(await (await me(admin, cookie)).json()).toMatchObject({ admin: true });
+
+  // Para os outros convidados, a página nem existe.
+  const common = appWith({ admins: ['outra@example.com'] });
+  const hidden = await get(common);
+  expect(hidden.status).toBe(404);
+  expect(await hidden.json()).toEqual({ error: 'not_found' });
+  expect(await (await me(common, cookie)).json()).toMatchObject({
+    admin: false,
+  });
+
+  // Fora da lista de convidados, ser administrador não basta.
+  const out = appWith({ emails: ['outra@example.com'], admins: [INVITED] });
+  expect((await get(out)).status).toBe(403);
 });
 
 it('registra o endereço visto pelo Cloud Run, não o que a pessoa inventou', async () => {

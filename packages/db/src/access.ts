@@ -21,6 +21,7 @@ import {
   blocks,
   bookMaps,
   highlights,
+  mapRuns,
   notes,
   readingPositions,
   sectionReads,
@@ -34,6 +35,7 @@ const tables = {
   SectionRead: sectionReads,
   ReadingPosition: readingPositions,
   BookMap: bookMaps,
+  MapRun: mapRuns,
   Note: notes,
 };
 
@@ -59,6 +61,7 @@ function rulesFor(userId: string): Ability {
   can(everything, 'SectionRead', { userId });
   can(everything, 'ReadingPosition', { userId });
   can(everything, 'BookMap', { userId });
+  can(everything, 'MapRun', { userId });
   can(everything, 'Note', { userId });
   return build();
 }

@@ -57,6 +57,13 @@
       "when": 1798555943978,
       "tag": "0007_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798637373673,
+      "tag": "0008_map_reviews",
+      "breakpoints": true
     }
   ]
 }

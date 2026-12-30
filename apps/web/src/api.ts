@@ -181,15 +181,29 @@ export interface MapPoint {
   quote: string;
   /** A pessoa escreveu ou corrigiu este ponto. */
   yours: boolean;
+  /** O ponto como a IA escreveu. Nulo se a pessoa o criou. */
+  ai: (Pick<MapPoint, 'kind' | 'term' | 'text'> & PointReview) | null;
+}
+
+export interface PointReview {
+  rating: 'supported' | 'partly' | 'unsupported' | null;
+  comment: string;
+}
+
+export interface MapReview {
+  rating: 'good' | 'mixed' | 'poor' | null;
+  missing: string;
 }
 
 /** O que a pessoa escreve num ponto. */
 export type PointDraft = Pick<MapPoint, 'kind' | 'term' | 'text'>;
 
 export interface BookMap {
+  createdAt: string;
   /** Pontos descartados porque a citação não estava no texto. */
   dropped: number;
   points: MapPoint[];
+  review: MapReview | null;
 }
 
 export interface ChapterMap {
@@ -251,5 +265,57 @@ export const updateMapPoint = (
 export const deleteMapPoint = (sourceId: string, id: string) =>
   request(`/api/sources/${sourceId}/map-points/${id}`, { method: 'DELETE' });
 
+export const reviewMapPoint = (
+  sourceId: string,
+  id: string,
+  review: PointReview,
+) =>
+  request(
+    `/api/sources/${sourceId}/map-points/${id}/review`,
+    withBody('PUT', review),
+  );
+
+export const reviewMap = (
+  sourceId: string,
+  sectionId: string,
+  review: MapReview,
+) => request(`${mapPath(sourceId, sectionId)}/review`, withBody('PUT', review));
+
 export const deleteChapterMap = (sourceId: string, sectionId: string) =>
   request(mapPath(sourceId, sectionId), { method: 'DELETE' });
+
+/** Um modelo com uma versão das instruções. São contagens dos mapas de todo mundo. */
+export interface VersionMetrics {
+  model: string;
+  promptVersion: number;
+  maps: number;
+  failures: number;
+  dropped: number;
+  good: number;
+  mixed: number;
+  poor: number;
+  points: number;
+  supported: number;
+  partly: number;
+  unsupported: number;
+  edited: number;
+  removed: number;
+  mapsCostUsd: number;
+  monthCostUsd: number;
+}
+
+export interface Metrics {
+  monthCostUsd: number;
+  versions: VersionMetrics[];
+  comments: {
+    id: string;
+    about: 'point' | 'map';
+    model: string;
+    promptVersion: number;
+    rating: string | null;
+    text: string;
+    comment: string;
+  }[];
+}
+
+export const getMetrics = () => json<Metrics>('/api/admin/metrics');

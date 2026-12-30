@@ -272,6 +272,94 @@ export const mapPointKind = pgEnum('map_point_kind', [
   'objection',
 ]);
 
+/**
+ * O que cada chamada a um modelo custou. Não aponta para o livro nem para o mapa:
+ * apagar um deles não devolve o dinheiro.
+ */
+export const aiUsage = pgTable(
+  'ai_usage',
+  {
+    id: id(),
+    userId: userId(),
+    model: text('model').notNull(),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    /** Milionésimos de dólar. Durante a chamada, guarda o máximo que ela pode custar. */
+    costMicros: integer('cost_micros').notNull(),
+    createdAt,
+  },
+  (t) => [
+    index().on(t.userId, t.createdAt),
+    check('ai_usage_cost', sql`${t.costMicros} >= 0`),
+  ],
+);
+
+export const mapRunStatus = pgEnum('map_run_status', [
+  'running',
+  'done',
+  'failed',
+]);
+export const mapRating = pgEnum('map_rating', ['good', 'mixed', 'poor']);
+export const pointRating = pgEnum('point_rating', [
+  'supported',
+  'partly',
+  'unsupported',
+]);
+export const pointChange = pgEnum('point_change', [
+  'kept',
+  'edited',
+  'removed',
+]);
+
+/**
+ * Cada vez que um modelo fez um mapa, e o que a pessoa achou do resultado.
+ * Fica guardado quando o mapa é refeito ou apagado, para comparar modelos e instruções.
+ */
+export const mapRuns = pgTable(
+  'map_runs',
+  {
+    id: id(),
+    userId: userId(),
+    /** Só para limpar as palavras do livro quando ele é apagado. */
+    sourceId: uuid('source_id').references(() => sources.id, {
+      onDelete: 'set null',
+    }),
+    /** O modelo e o custo estão aqui. */
+    usageId: uuid('usage_id')
+      .notNull()
+      .references(() => aiUsage.id, { onDelete: 'cascade' }),
+    promptVersion: integer('prompt_version').notNull(),
+    status: mapRunStatus('status').notNull().default('running'),
+    /** Pontos descartados porque a citação não estava no capítulo. */
+    dropped: integer('dropped').notNull().default(0),
+    rating: mapRating('rating'),
+    /** O que o mapa deixou de fora, nas palavras da pessoa. */
+    missing: text('missing').notNull().default(''),
+    createdAt,
+  },
+  (t) => [index().on(t.userId), index().on(t.sourceId), index().on(t.usageId)],
+);
+
+/** O ponto como o modelo escreveu. Tem o mesmo id do ponto que a pessoa vê e edita. */
+export const mapRunPoints = pgTable(
+  'map_run_points',
+  {
+    id: id(),
+    runId: uuid('run_id')
+      .notNull()
+      .references(() => mapRuns.id, { onDelete: 'cascade' }),
+    kind: mapPointKind('kind').notNull(),
+    // Vazios depois que o livro é apagado: sobram só os números e o comentário.
+    term: text('term').notNull(),
+    text: text('text').notNull(),
+    quote: text('quote').notNull(),
+    change: pointChange('change').notNull().default('kept'),
+    rating: pointRating('rating'),
+    comment: text('comment').notNull().default(''),
+  },
+  (t) => [index().on(t.runId)],
+);
+
 /** O mapa de um capítulo (Book Map). Cada pessoa tem um por seção. */
 export const bookMaps = pgTable(
   'book_maps',
@@ -283,10 +371,14 @@ export const bookMaps = pgTable(
     model: text('model').notNull(),
     /** Pontos descartados porque a citação não estava no capítulo. */
     dropped: integer('dropped').notNull().default(0),
+    runId: uuid('run_id').references(() => mapRuns.id, {
+      onDelete: 'set null',
+    }),
     createdAt,
   },
   (t) => [
     unique().on(t.userId, t.sectionId),
+    index().on(t.runId),
     unique().on(t.sourceId, t.id),
     foreignKey({
       name: 'book_maps_section_fk',
@@ -387,27 +479,5 @@ export const bookMapPoints = pgTable(
       'book_map_points_range',
       sql`${t.startOffset} >= 0 and ${t.startOffset} < ${t.endOffset}`,
     ),
-  ],
-);
-
-/**
- * O que cada chamada a um modelo custou. Não aponta para o livro nem para o mapa:
- * apagar um deles não devolve o dinheiro.
- */
-export const aiUsage = pgTable(
-  'ai_usage',
-  {
-    id: id(),
-    userId: userId(),
-    model: text('model').notNull(),
-    inputTokens: integer('input_tokens').notNull().default(0),
-    outputTokens: integer('output_tokens').notNull().default(0),
-    /** Milionésimos de dólar. Durante a chamada, guarda o máximo que ela pode custar. */
-    costMicros: integer('cost_micros').notNull(),
-    createdAt,
-  },
-  (t) => [
-    index().on(t.userId, t.createdAt),
-    check('ai_usage_cost', sql`${t.costMicros} >= 0`),
   ],
 );

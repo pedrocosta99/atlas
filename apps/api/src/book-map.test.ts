@@ -2,14 +2,15 @@ import { modelInfo } from '@atlas/ai';
 import { fakeModel } from '@atlas/ai/testing';
 import { schema } from '@atlas/db';
 import { createTestDb } from '@atlas/db/testing';
-import { like } from 'drizzle-orm';
+import { eq, like } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 import { type Ai, bookMapRoutes } from './book-map.ts';
 import { sourceRoutes } from './sources.ts';
 
-const { aiUsage, bookMaps, sections, sources, users } = schema;
+const { aiUsage, bookMaps, mapRunPoints, mapRuns, sections, sources, users } =
+  schema;
 
 const QUOTE = 'o sonho realiza um desejo';
 const LONG = `Aqui ${QUOTE}, diz o autor. `.padEnd(600, 'texto ');
@@ -63,9 +64,14 @@ interface MapPoint {
   quote: string;
   blockId: string;
   yours: boolean;
+  ai: { text: string; rating: string | null; comment: string } | null;
 }
 interface State {
-  map: { dropped: number; points: MapPoint[] } | null;
+  map: {
+    dropped: number;
+    points: MapPoint[];
+    review: { rating: string | null; missing: string } | null;
+  } | null;
   offer: { model: string; costUsd: number } | null;
   obstacle: string | null;
 }
@@ -356,6 +362,87 @@ it('ninguém mexe no mapa de outra pessoa, nem no de um livro que perdeu', async
   expect((await send('bia', 'DELETE', bias)).status).toBe(404);
   const add = await send('bia', 'POST', `${path()}/points`, point);
   expect(add.status).toBe(404);
+});
+
+it('avalia os pontos da IA e o mapa, e compara com o original', async () => {
+  const other = { ...POINT, kind: 'argument' as const, text: 'An argument.' };
+  await make('ana', aiWith({ points: [POINT, other, FALSE_POINT] }));
+  await send('ana', 'POST', `${path()}/points`, await myPoint());
+  const { points, review } = (await see('ana')).map!;
+  expect(review).toEqual({ rating: null, missing: '' });
+  const urlOf = (text: string) =>
+    `/${book}/map-points/${points.find((p) => p.text === text)!.id}`;
+  const rate = (text: string, body: object) =>
+    send('ana', 'PUT', `${urlOf(text)}/review`, body);
+
+  const partly = { rating: 'partly', comment: ' Too strong. ' };
+  expect((await rate(POINT.text, partly)).status).toBe(204);
+  // O que a própria pessoa escreveu não se avalia.
+  expect((await rate('My own point.', partly)).status).toBe(404);
+  expect((await rate(POINT.text, { ...partly, rating: 'x' })).status).toBe(400);
+  expect((await rate(POINT.text, { rating: null })).status).toBe(400);
+  const whole = { rating: 'mixed', missing: 'The condition.' };
+  const wholeUrl = `${path()}/review`;
+  expect((await send('ana', 'PUT', wholeUrl, whole)).status).toBe(204);
+
+  await send('ana', 'PATCH', urlOf(POINT.text), {
+    kind: 'claim',
+    text: 'Better.',
+  });
+  await send('ana', 'DELETE', urlOf(other.text));
+  const after = (await see('ana')).map!;
+  expect(after.review).toEqual(whole);
+  expect(after.points.find((p) => p.text === 'Better.')).toMatchObject({
+    yours: true,
+    ai: { text: POINT.text, rating: 'partly', comment: 'Too strong.' },
+  });
+  expect(after.points.find((p) => p.text === 'My own point.')?.ai).toBeNull();
+
+  // Refazer e apagar o mapa não apagam o que já foi avaliado.
+  await make('ana', aiWith(new Error('sem rede')));
+  await make('ana', aiWith({ points: [POINT] }));
+  expect((await see('ana')).map?.review).toEqual({ rating: null, missing: '' });
+  await send('ana', 'DELETE', path());
+  const runs = await db.select().from(mapRuns).orderBy(mapRuns.createdAt);
+  expect(runs).toMatchObject([
+    { status: 'done', promptVersion: 1, dropped: 1, ...whole },
+    { status: 'failed', rating: null },
+    { status: 'done', rating: null },
+  ]);
+  const first = await db
+    .select()
+    .from(mapRunPoints)
+    .where(eq(mapRunPoints.runId, runs[0]!.id))
+    .orderBy(mapRunPoints.kind);
+  expect(first).toMatchObject([
+    { text: POINT.text, change: 'edited', rating: 'partly' },
+    { text: other.text, change: 'removed', rating: null },
+  ]);
+
+  // Com o livro apagado ficam os números, sem as palavras dele.
+  await send('ana', 'DELETE', `/${book}`);
+  expect(
+    (await db.select().from(mapRunPoints)).map(({ term, text, quote }) =>
+      [term, text, quote].join(''),
+    ),
+  ).toEqual(['', '', '']);
+  expect(await db.$count(mapRuns)).toBe(3);
+});
+
+it('ninguém avalia o mapa de outra pessoa', async () => {
+  await db.update(sources).set({ visibility: 'shared' });
+  await make('ana', aiWith({ points: [POINT] }));
+  const [point] = (await see('ana')).map!.points;
+  const review = { rating: 'unsupported', comment: '' };
+  const url = `/${book}/map-points/${point!.id}/review`;
+  expect((await send('bia', 'PUT', url, review)).status).toBe(404);
+  const whole = { rating: 'poor', missing: '' };
+  const res = await send('bia', 'PUT', `${path()}/review`, whole);
+  expect(res.status).toBe(404);
+  expect((await see('ana')).map).toMatchObject({
+    points: [{ ai: { rating: null } }],
+    review: { rating: null },
+  });
 });
 
 it('endereços que não existem dão 404', async () => {

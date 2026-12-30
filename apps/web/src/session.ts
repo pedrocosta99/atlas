@@ -6,6 +6,7 @@ export const authClient = createAuthClient();
 export interface User {
   name: string;
   email: string;
+  admin?: boolean;
 }
 
 export type Session =
