@@ -865,3 +865,78 @@ mark {
     margin-top: -0.875rem;
   }
 }
+
+/* ---- Métricas ---- */
+
+.metrics main {
+  display: grid;
+  gap: 1.25rem;
+}
+
+/* Sem isto, a tabela alarga a página inteira em vez de rolar. */
+.metrics main > * {
+  min-width: 0;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.metrics table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.metrics th,
+.metrics td {
+  min-width: 10rem;
+  padding: 0.625rem 1.5rem 0.625rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+/* Os nomes das linhas, e o canto vazio acima deles, ficam parados ao rolar. */
+.metrics tr > :first-child {
+  position: sticky;
+  left: 0;
+  min-width: 8.5rem;
+  padding-right: 1rem;
+  background: var(--paper);
+}
+
+.metrics tbody th {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.metrics small {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.metrics thead small,
+.metrics .few {
+  display: block;
+}
+
+.metrics .none {
+  color: var(--muted);
+}
+
+.comments,
+.comments ul,
+.comments li {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.comments {
+  padding-top: 1.5rem;
+}
+
+.comments li {
+  padding: 0.875rem 0;
+  border-top: 1px solid var(--line);
+}

@@ -38,6 +38,14 @@ describe('loadConfig', () => {
     });
   });
 
+  it('o administrador é opcional', () => {
+    expect(loadConfig(env).adminEmails).toEqual(new Set());
+    const ADMIN_EMAILS = ' Ana@Example.com ';
+    expect(loadConfig({ ...env, ADMIN_EMAILS }).adminEmails).toEqual(
+      new Set(['ana@example.com']),
+    );
+  });
+
   it('normaliza a lista de e-mails', () => {
     const AUTH_ALLOWED_EMAILS = ' Ana@Example.com, bia@example.com ,';
     expect(

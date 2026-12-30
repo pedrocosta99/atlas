@@ -101,6 +101,83 @@ it('mostra erro quando a API falha', async () => {
   expect(await button('Try again')).toBeTruthy();
 });
 
+describe('métricas', () => {
+  const VERSION = {
+    model: 'Claude Sonnet 5.6',
+    promptVersion: 1,
+    maps: 2,
+    failures: 0,
+    dropped: 1,
+    good: 1,
+    mixed: 0,
+    poor: 0,
+    points: 9,
+    supported: 3,
+    partly: 0,
+    unsupported: 0,
+    edited: 1,
+    removed: 0,
+    mapsCostUsd: 0.4,
+    monthCostUsd: 0.4,
+  };
+  const BUSY = {
+    ...VERSION,
+    promptVersion: 2,
+    points: 100,
+    supported: 92,
+    unsupported: 8,
+  };
+  const openAs = (admin: boolean, metrics: () => Response, url = '/metrics') =>
+    open(
+      {
+        '/api/me': () => Response.json({ ...ANA, admin }),
+        '/api/sources': () => Response.json([]),
+        '/api/admin/metrics': metrics,
+      },
+      url,
+    );
+
+  it('mostra quantas avaliações há por trás de cada número', async () => {
+    openAs(
+      true,
+      () =>
+        Response.json({
+          monthCostUsd: 0.8,
+          versions: [BUSY, VERSION],
+          comments: [
+            {
+              id: 'c1',
+              about: 'point',
+              model: VERSION.model,
+              promptVersion: 1,
+              rating: 'partly',
+              text: 'AI text.',
+              comment: 'Too strong.',
+            },
+          ],
+        }),
+      '/',
+    );
+    fireEvent.click(await screen.findByRole('link', { name: 'Metrics' }));
+    const row = await screen.findByRole('row', { name: /^Supported/ });
+    expect(row.textContent).toBe('Supported92% 92 of 100100% 3 of 3');
+    expect(screen.getAllByText('Too few to compare')).toHaveLength(1);
+    expect(screen.getAllByText('$0.20')).toHaveLength(2);
+    expect(screen.getByText('Too strong.')).toBeTruthy();
+    expect(screen.getByText(/On a point rated Partly/)).toBeTruthy();
+  });
+
+  it('para os outros, a página não existe', async () => {
+    const metrics = vi.fn(() => failure(404, 'not_found'));
+    openAs(false, metrics);
+    expect(await screen.findByText(/no page at this address/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Go to your library' }));
+    expect(await screen.findByText('Ana')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Metrics' })).toBeNull();
+    expect(metrics).not.toHaveBeenCalled();
+  });
+});
+
 const FREUD: LibrarySource = {
   id: 'freud',
   title: 'Jenseits des Lustprinzips',

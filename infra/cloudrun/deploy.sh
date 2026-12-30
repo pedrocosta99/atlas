@@ -22,7 +22,7 @@ gcloud run deploy "$SERVICE" --quiet \
   --service-account="$RUNTIME_SA" \
   --min-instances=0 --max-instances=2 --cpu=1 --memory=512Mi --port=8080 \
   --set-env-vars="BETTER_AUTH_URL=${SERVICE_URL},GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID},FILES_BUCKET=${FILES_BUCKET}" \
-  --set-secrets="DATABASE_URL=atlas-database-url:latest,BETTER_AUTH_SECRET=atlas-auth-secret:latest,GOOGLE_CLIENT_SECRET=atlas-google-client-secret:latest,AUTH_ALLOWED_EMAILS=atlas-allowed-emails:latest"
+  --set-secrets="DATABASE_URL=atlas-database-url:latest,BETTER_AUTH_SECRET=atlas-auth-secret:latest,GOOGLE_CLIENT_SECRET=atlas-google-client-secret:latest,AUTH_ALLOWED_EMAILS=atlas-allowed-emails:latest,ADMIN_EMAILS=atlas-admin-emails:latest"
 
 # Depois de um rollback o tráfego fica preso na versão antiga; um deploy novo o traz de volta.
 gcloud run services update-traffic "$SERVICE" --quiet \

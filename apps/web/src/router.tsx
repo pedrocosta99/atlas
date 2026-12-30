@@ -7,17 +7,23 @@ import {
 
 import { App } from './app.tsx';
 import { Library } from './library.tsx';
+import { MetricsPage } from './metrics.tsx';
 import { Reader } from './reader.tsx';
+import { useSession } from './session.ts';
 
 const rootRoute = createRootRoute({
   component: App,
-  notFoundComponent: () => (
+  notFoundComponent: NotFound,
+});
+
+function NotFound() {
+  return (
     <div className="notice">
       <p>There is no page at this address.</p>
       <Link to="/">Go to your library</Link>
     </div>
-  ),
-});
+  );
+}
 
 const libraryRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -35,7 +41,22 @@ const readerRoute = createRoute({
   },
 });
 
-const routeTree = rootRoute.addChildren([libraryRoute, readerRoute]);
+const metricsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/metrics',
+  component: function MetricsRoute() {
+    const session = useSession();
+    const admin =
+      session.data?.status === 'signed-in' && session.data.user.admin;
+    return admin ? <MetricsPage /> : <NotFound />;
+  },
+});
+
+const routeTree = rootRoute.addChildren([
+  libraryRoute,
+  readerRoute,
+  metricsRoute,
+]);
 
 /** Um roteador novo a cada chamada, para os testes não dividirem estado. */
 export const createAppRouter = () =>

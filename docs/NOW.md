@@ -6,7 +6,7 @@ Legenda: 🎓 aprender (você faz, Claude explica e revisa) · 🔨 construir (C
 
 **Marco atual:** 2 · Book Map, mapa de um capítulo, edição e notas no ar, com o mapa desligado até haver uma chave (Marco 1 no ar; do Marco 0 faltam só os tetos de custo)
 
-1. 🔨 Página de métricas, só para quem está em `ADMIN_EMAILS` ([plano](notes-and-links.md)).
+1. 🎓 Criar o segredo `atlas-admin-emails` no Google Cloud, para publicar a avaliação e a página de métricas.
 2. 🎓 Criar a chave do Gemini num projeto separado sem faturamento. Ela entra por um formulário seguro, nunca pelo chat. Antes da chave da Anthropic, pôr o limite de US$ 10/mês no Console.
 3. 🎓 Enviar um PDF real que você queira estudar e ver se os parágrafos saem certos.
 

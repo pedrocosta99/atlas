@@ -88,9 +88,11 @@ while [[ "$GOOGLE_CLIENT_ID" != *.apps.googleusercontent.com ]]; do
 done
 ask_secret atlas-google-client-secret 'Client secret' ''
 ask_secret atlas-allowed-emails 'E-mails que podem entrar, separados por vírgula' ''
+ask_secret atlas-admin-emails 'E-mail de quem vê as métricas (também precisa estar na lista acima)' ''
 
 step 'Permissões: cada conta recebe só o que usa'
-for secret in atlas-database-url atlas-auth-secret atlas-google-client-secret atlas-allowed-emails; do
+for secret in atlas-database-url atlas-auth-secret atlas-google-client-secret \
+  atlas-allowed-emails atlas-admin-emails; do
   retry gcloud secrets add-iam-policy-binding "$secret" \
     --member="serviceAccount:$RUNTIME_SA" --role=roles/secretmanager.secretAccessor
 done

@@ -7,6 +7,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { type Auth, CLIENT_IP_HEADER, isAllowed } from './auth.ts';
 import { type Ai, bookMapRoutes } from './book-map.ts';
 import type { FileStore } from './files.ts';
+import { metricsRoutes } from './metrics.ts';
 import { noteRoutes } from './notes.ts';
 import { readingRoutes } from './reading.ts';
 import { sourceRoutes } from './sources.ts';
@@ -16,6 +17,8 @@ interface Deps {
   files: FileStore;
   auth: Auth;
   allowedEmails: ReadonlySet<string>;
+  /** Quem vê as métricas. Sem ninguém, a página não existe. */
+  adminEmails?: ReadonlySet<string> | undefined;
   /** Pasta com o build do React. Em dev fica vazia, porque o Vite serve a tela. */
   webDir?: string | undefined;
   /** Vazio enquanto não houver um modelo configurado. */
@@ -30,6 +33,7 @@ export function createApp({
   files,
   auth,
   allowedEmails,
+  adminEmails = new Set(),
   webDir,
   ai,
 }: Deps) {
@@ -78,8 +82,19 @@ export function createApp({
 
   app.get('/api/me', (c) => {
     const { name, email, image } = c.get('user');
-    return c.json({ name, email, image });
+    // Só decide se o link aparece. Quem protege as métricas é a rota delas.
+    const admin = isAllowed(adminEmails, email);
+    return c.json({ name, email, image, admin });
   });
+
+  // Para os outros, a resposta é a mesma de um endereço que não existe.
+  app.use('/api/admin/*', async (c, next) => {
+    if (!isAllowed(adminEmails, c.get('user').email)) {
+      return c.json({ error: 'not_found' }, 404);
+    }
+    return next();
+  });
+  app.route('/api/admin', metricsRoutes(db));
 
   app.route('/api/sources', sourceRoutes(db, files));
   app.route('/api/sources', readingRoutes(db));
@@ -99,7 +114,9 @@ export function createApp({
     });
     app.use(serveStatic({ root: webDir }));
     // Endereço de tela: quem monta é o React, a partir da página inicial.
-    app.get('/read/*', serveStatic({ root: webDir, path: 'index.html' }));
+    const page = serveStatic({ root: webDir, path: 'index.html' });
+    app.get('/read/*', page);
+    app.get('/metrics', page);
   }
 
   return app;

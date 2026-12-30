@@ -226,7 +226,7 @@ Construir, primeiro o mapa do livro (Book Map):
 - [ ] Custo estimado antes de gerar, e mapa do livro inteiro montado a partir dos capítulos.
 - [x] Edição do mapa: corrigir, apagar e escrever pontos a partir de um trecho.
 - [ ] Eval do mapa: rotular pontos à mão 🎓, com um botão no próprio mapa. O trecho sustenta o que o ponto diz?
-- [ ] Página de métricas por modelo e versão das instruções, só para quem está em `ADMIN_EMAILS`.
+- [x] Página de métricas por modelo e versão das instruções, só para quem está em `ADMIN_EMAILS`.
 
 Depois, os trechos relacionados:
 - [ ] **Gabarito escrito por você antes da busca** 🎓: cerca de 15 trechos que você conhece bem em `evals/datasets/ligacoes.jsonl`, cada um com os trechos que o Atlas deveria achar. Inclua casos entre línguas e casos sem nenhuma ligação boa.

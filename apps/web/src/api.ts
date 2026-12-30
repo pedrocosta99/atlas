@@ -283,3 +283,39 @@ export const reviewMap = (
 
 export const deleteChapterMap = (sourceId: string, sectionId: string) =>
   request(mapPath(sourceId, sectionId), { method: 'DELETE' });
+
+/** Um modelo com uma versão das instruções. São contagens dos mapas de todo mundo. */
+export interface VersionMetrics {
+  model: string;
+  promptVersion: number;
+  maps: number;
+  failures: number;
+  dropped: number;
+  good: number;
+  mixed: number;
+  poor: number;
+  points: number;
+  supported: number;
+  partly: number;
+  unsupported: number;
+  edited: number;
+  removed: number;
+  mapsCostUsd: number;
+  monthCostUsd: number;
+}
+
+export interface Metrics {
+  monthCostUsd: number;
+  versions: VersionMetrics[];
+  comments: {
+    id: string;
+    about: 'point' | 'map';
+    model: string;
+    promptVersion: number;
+    rating: string | null;
+    text: string;
+    comment: string;
+  }[];
+}
+
+export const getMetrics = () => json<Metrics>('/api/admin/metrics');

@@ -27,6 +27,8 @@ export interface Config {
   webDir: string | undefined;
   files: FilesConfig;
   auth: AuthConfig;
+  /** Quem vê as métricas. Também precisa estar entre os convidados. Vazio: ninguém. */
+  adminEmails: ReadonlySet<string>;
   /** Sem ele, o Atlas funciona e só o Book Map fica desligado. */
   ai: AiConfig | undefined;
 }
@@ -44,6 +46,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     webDir: env.WEB_DIR || undefined,
     files: loadFilesConfig(env),
     auth: loadAuthConfig(env),
+    adminEmails: readEmails(env.ADMIN_EMAILS),
     ai: loadAiConfig(env),
   };
 }
@@ -86,12 +89,7 @@ function loadAuthConfig(env: NodeJS.ProcessEnv): AuthConfig {
     throw new Error('BETTER_AUTH_SECRET precisa ter pelo menos 32 caracteres');
   }
 
-  const allowedEmails = new Set(
-    required(env, 'AUTH_ALLOWED_EMAILS')
-      .split(',')
-      .map((email) => email.trim().toLowerCase())
-      .filter(Boolean),
-  );
+  const allowedEmails = readEmails(required(env, 'AUTH_ALLOWED_EMAILS'));
   if (allowedEmails.size === 0) {
     throw new Error('AUTH_ALLOWED_EMAILS precisa ter pelo menos um e-mail');
   }
@@ -104,6 +102,14 @@ function loadAuthConfig(env: NodeJS.ProcessEnv): AuthConfig {
     allowedEmails,
   };
 }
+
+const readEmails = (list = '') =>
+  new Set(
+    list
+      .split(',')
+      .map((email) => email.trim().toLowerCase())
+      .filter(Boolean),
+  );
 
 function required(env: NodeJS.ProcessEnv, name: string): string {
   const value = env[name]?.trim();

@@ -30,7 +30,10 @@ export function Library() {
         <h1>Atlas</h1>
         <div className="account">
           {session.data?.status === 'signed-in' && (
-            <span>{session.data.user.name}</span>
+            <>
+              {session.data.user.admin && <Link to="/metrics">Metrics</Link>}
+              <span>{session.data.user.name}</span>
+            </>
           )}
           <SignOut />
         </div>
