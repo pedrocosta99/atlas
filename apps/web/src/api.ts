@@ -151,25 +151,53 @@ export const savePosition = (sourceId: string, blockId: string) =>
     keepalive: true,
   });
 
+export interface NotePassage extends Omit<
+  Passage,
+  'startBlockId' | 'endBlockId'
+> {
+  id: string;
+  /** Nulo se o livro foi apagado ou deixou de ser compartilhado. */
+  sourceId: string | null;
+  sourceTitle: string;
+  language: string | null;
+  startBlockId: string | null;
+  endBlockId: string | null;
+}
+
 export interface Note {
   id: string;
   text: string;
-  passage: Passage | null;
+  /** O livro em que a nota começou. Nulo nos mesmos casos do trecho. */
+  sourceId: string | null;
+  sourceTitle: string;
+  passages: NotePassage[];
 }
 
-export const listNotes = (sourceId: string) =>
-  json<Note[]>(`/api/sources/${sourceId}/notes`);
+export const listNotes = () => json<Note[]>('/api/notes');
 
-/** Cria a nota ou troca o texto dela. */
-export const saveNote = (sourceId: string, { id, text, passage }: Note) =>
-  request(`/api/sources/${sourceId}/notes/${id}`, {
-    ...withBody('PUT', { text, passage }),
+/** Cria a nota ou troca o texto dela. O livro e o trecho só contam na criação. */
+export const saveNote = ({ id, text, sourceId, passages }: Note) =>
+  request(`/api/notes/${id}`, {
+    ...withBody('PUT', {
+      text,
+      sourceId,
+      passage: passages[0]?.startBlockId ? passages[0] : null,
+    }),
     // O pedido termina mesmo se a pessoa fechar a aba.
     keepalive: true,
   });
 
-export const deleteNote = (sourceId: string, id: string) =>
-  request(`/api/sources/${sourceId}/notes/${id}`, { method: 'DELETE' });
+export const deleteNote = (id: string) =>
+  request(`/api/notes/${id}`, { method: 'DELETE' });
+
+export const addNotePassage = (noteId: string, passage: NotePassage) =>
+  request(
+    `/api/notes/${noteId}/passages/${passage.id}`,
+    withBody('PUT', passage),
+  );
+
+export const removeNotePassage = (noteId: string, id: string) =>
+  request(`/api/notes/${noteId}/passages/${id}`, { method: 'DELETE' });
 
 export interface MapPoint {
   id: string;

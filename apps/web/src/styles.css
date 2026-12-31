@@ -128,6 +128,7 @@ button:disabled,
 }
 
 input:not([type]),
+input[type='search'],
 textarea,
 select {
   width: 100%;
@@ -563,7 +564,7 @@ select {
 }
 
 .map .quote,
-.note .quote {
+.notes .quote {
   justify-content: start;
   width: 100%;
   padding: 0.25rem 0 0.25rem 0.75rem;
@@ -595,8 +596,60 @@ select {
   gap: 0.75rem;
 }
 
-.notes > button {
+.notes > button,
+.note > .quiet {
   justify-self: start;
+}
+
+.note > .quiet {
+  min-height: 2.25rem;
+  padding: 0;
+  font-size: 0.9375rem;
+}
+
+.notes-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.note-passage {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+}
+
+.note-passage > .quiet {
+  min-height: 2.25rem;
+  padding: 0;
+  font-size: 0.9375rem;
+}
+
+.notes .choices {
+  gap: 0.5rem;
+}
+
+.choices button {
+  display: grid;
+  justify-items: start;
+  width: 100%;
+  padding-block: 0.625rem;
+  text-align: start;
+}
+
+.choice-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.choices small {
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
 .note {
@@ -606,7 +659,7 @@ select {
 }
 
 /* A nota é da pessoa: um trecho longo não pode escondê-la. */
-.note .quote span {
+.notes .quote span {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;

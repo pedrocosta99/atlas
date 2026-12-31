@@ -8,6 +8,7 @@ import {
 import { App } from './app.tsx';
 import { Library } from './library.tsx';
 import { MetricsPage } from './metrics.tsx';
+import { NotesPage } from './notes-page.tsx';
 import { Reader } from './reader.tsx';
 import { useSession } from './session.ts';
 
@@ -34,11 +35,20 @@ const libraryRoute = createRoute({
 const readerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/read/$sourceId',
+  validateSearch: ({ at }: Record<string, unknown>): { at?: string } =>
+    typeof at === 'string' ? { at } : {},
   component: function ReaderPage() {
     const { sourceId } = readerRoute.useParams();
-    // A chave recomeça a tela quando a pessoa troca de livro.
-    return <Reader key={sourceId} sourceId={sourceId} />;
+    const { at } = readerRoute.useSearch();
+    // A chave recomeça a tela quando a pessoa troca de livro ou de trecho.
+    return <Reader key={`${sourceId} ${at}`} sourceId={sourceId} at={at} />;
   },
+});
+
+const notesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/notes',
+  component: NotesPage,
 });
 
 const metricsRoute = createRoute({
@@ -55,6 +65,7 @@ const metricsRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   libraryRoute,
   readerRoute,
+  notesRoute,
   metricsRoute,
 ]);
 

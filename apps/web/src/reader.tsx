@@ -17,6 +17,7 @@ import {
   getBook,
   getReading,
   type Highlight,
+  type Note,
   type Passage,
   type Reading,
   removeHighlight,
@@ -26,7 +27,7 @@ import {
 import { canAddToMap, useMappedSections } from './chapter-map.tsx';
 import { percent } from './format.ts';
 import { Highlighter } from './highlighter.tsx';
-import { newDraft, type NoteDraft, useNotes } from './notes.tsx';
+import { newDraft, passagesIn, useNotes } from './note-list.ts';
 import {
   type Mark,
   marksByBlock,
@@ -40,7 +41,13 @@ import { findBlock, useReadingPlace } from './use-reading-place.ts';
 const retry = (count: number, error: Error) =>
   !(error instanceof ApiError && error.status < 500) && count < 2;
 
-export function Reader({ sourceId }: { sourceId: string }) {
+interface ReaderProps {
+  sourceId: string;
+  /** O parágrafo de um trecho, quando a pessoa vem de uma nota. */
+  at?: string | undefined;
+}
+
+export function Reader({ sourceId, at }: ReaderProps) {
   const book = useQuery({
     queryKey: ['book', sourceId],
     queryFn: () => getBook(sourceId),
@@ -57,7 +64,7 @@ export function Reader({ sourceId }: { sourceId: string }) {
   });
 
   if (book.data && reading.data) {
-    return <OpenBook book={book.data} reading={reading.data} />;
+    return <OpenBook book={book.data} reading={reading.data} at={at} />;
   }
   const error = book.error ?? reading.error;
   if (!error) {
@@ -92,7 +99,15 @@ export function Reader({ sourceId }: { sourceId: string }) {
 
 type Drawer = 'contents' | 'study' | null;
 
-function OpenBook({ book, reading }: { book: Book; reading: Reading }) {
+function OpenBook({
+  book,
+  reading,
+  at,
+}: {
+  book: Book;
+  reading: Reading;
+  at: string | undefined;
+}) {
   const text = useRef<HTMLElement>(null);
   const highlights = useHighlights(book.id);
   const queryClient = useQueryClient();
@@ -102,12 +117,12 @@ function OpenBook({ book, reading }: { book: Book; reading: Reading }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sources'] }),
   });
   const { sectionId: currentId, progress } = useReadingPlace({
-    startAt: reading.blockId,
+    startAt: at ?? reading.blockId,
     firstSectionId: book.sections[0]?.id,
     onSave: place.mutate,
   });
-  const notes = useNotes(book.id);
-  const [noteDraft, setNoteDraft] = useState<NoteDraft | null>(null);
+  const notes = useNotes();
+  const [noteDraft, setNoteDraft] = useState<Note | null>(null);
   const [openedNote, setOpenedNote] = useState<{ id: string } | null>(null);
   const marks = useMemo(
     () =>
@@ -116,15 +131,19 @@ function OpenBook({ book, reading }: { book: Book; reading: Reading }) {
           ...h,
           kind: 'highlight' as const,
         })),
-        ...(notes.data ?? []).flatMap(({ id, passage }) =>
-          passage ? [{ ...passage, id, kind: 'note' as const }] : [],
+        ...(notes.data ?? []).flatMap((note) =>
+          passagesIn(note, book.id).map((passage) => ({
+            ...passage,
+            id: note.id,
+            kind: 'note' as const,
+          })),
         ),
       ]),
-    [book.sections, reading.highlights, notes.data],
+    [book.id, book.sections, reading.highlights, notes.data],
   );
   // Em telas estreitas, os painéis abrem por cima do texto, um de cada vez.
   const [drawer, setDrawer] = useState<Drawer>(null);
-  const [tab, setTab] = useState<Tab>('Reading');
+  const [tab, setTab] = useState<Tab>(at ? 'Notes' : 'Reading');
   const maps = useMappedSections(book.id);
   const [forMap, setForMap] = useState<Passage | null>(null);
   const toggle = (name: Drawer) =>
@@ -224,7 +243,7 @@ function OpenBook({ book, reading }: { book: Book; reading: Reading }) {
           setDrawer('study');
         }}
         onNote={(passage) => {
-          setNoteDraft(newDraft(passage));
+          setNoteDraft(newDraft(book, passage));
           setTab('Notes');
           setDrawer('study');
         }}
@@ -248,7 +267,7 @@ function OpenBook({ book, reading }: { book: Book; reading: Reading }) {
         noteDraft={noteDraft}
         onNoteDraft={setNoteDraft}
         openedNote={openedNote}
-        onGoToPassage={({ startBlockId }) => goToBlock(startBlockId)}
+        onOpenNote={(id) => setOpenedNote({ id })}
       />
       {drawer && (
         <button

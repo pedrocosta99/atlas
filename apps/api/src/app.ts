@@ -98,7 +98,7 @@ export function createApp({
 
   app.route('/api/sources', sourceRoutes(db, files));
   app.route('/api/sources', readingRoutes(db));
-  app.route('/api/sources', noteRoutes(db));
+  app.route('/api/notes', noteRoutes(db));
   app.route('/api/sources', bookMapRoutes(db, ai));
 
   // Um endereço errado da API não pode devolver a página.
@@ -116,6 +116,7 @@ export function createApp({
     // Endereço de tela: quem monta é o React, a partir da página inicial.
     const page = serveStatic({ root: webDir, path: 'index.html' });
     app.get('/read/*', page);
+    app.get('/notes', page);
     app.get('/metrics', page);
   }
 

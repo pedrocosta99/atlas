@@ -247,7 +247,8 @@ Pronto quando: você seleciona um trecho, vê trechos de outros autores e o reca
 
 Construir:
 - [x] Notas a partir de um trecho ou livres, na tela de leitura. O plano completo está em `docs/notes-and-links.md`.
-- [ ] Página Notes, com busca por palavras e vários trechos numa nota, e ligação com conceitos.
+- [x] Página Notes, com busca por palavras e vários trechos numa nota.
+- [ ] Ligação das notas com conceitos.
 - [ ] **Antes de notas pessoais irem para o modelo:** passar para um tier pago, que não usa os dados para melhorar produtos.
 - [ ] Notas também aparecem nas sugestões.
 - [ ] Aceitar ou recusar uma sugestão. Cada escolha fica guardada e pode ampliar o gabarito.

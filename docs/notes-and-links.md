@@ -7,7 +7,7 @@ Approved by the user on 2026-12-29. Follows the Book Map of one chapter. Words i
 1. ✅ **Notes** in the reader: from a **passage** or free, saved while typing, listed in the Notes tab in the book's order. A mark in the text opens the note.
 2. ✅ **Evaluate a map**, before choosing the model.
 3. ✅ **Metrics page**, for the administrator only.
-4. ⬜ **Notes** page: notes from every book, word search, several passages in one note.
+4. ✅ **Notes** page: notes from every book, word search, several passages in one note.
 5. ⬜ **Links**, starting with the user's answer key of about 15 passages.
 
 The map of a whole book waits for the choice of model.
@@ -18,6 +18,8 @@ The map of a whole book waits for the choice of model.
 - If a book is removed, the note stays, with the words of its passage and the title of the book.
 - If a shared book becomes private again, the note stays and the other person's text is hidden. If that book is then removed, the text does not come back.
 - No note goes to an AI. In Links, notes are matched **by words only**, inside Atlas. Search by meaning comes later, only with a paid service that does not train on the data, and only if the person switches it on.
+- One note can hold up to 50 passages, from different books. To add one: select it, choose **Add note**, then **Add this passage to an existing note**.
+- The search looks for all the words, in notes, passages and book titles. It ignores accents and capital letters, and runs in the browser.
 - Not yet: formatting, sharing notes, linking notes to **concepts**.
 
 ## Evaluate a map
