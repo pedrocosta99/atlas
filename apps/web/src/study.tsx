@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   type Book,
   type Highlight,
+  type Note,
   type Passage,
   type Reading,
   type Section,
@@ -10,7 +11,7 @@ import {
   setSectionRead,
 } from './api.ts';
 import { ChapterMapPanel } from './chapter-map.tsx';
-import { type NoteDraft, Notes } from './notes.tsx';
+import { Notes } from './notes.tsx';
 
 const TABS = ['Notes', 'Reading', 'Map', 'Links'] as const;
 export type Tab = (typeof TABS)[number];
@@ -26,10 +27,10 @@ interface Props {
   onGoToBlock: (blockId: string) => void;
   passage: Passage | null;
   onPassageDone: () => void;
-  noteDraft: NoteDraft | null;
-  onNoteDraft: (draft: NoteDraft | null) => void;
+  noteDraft: Note | null;
+  onNoteDraft: (draft: Note | null) => void;
   openedNote: { id: string } | null;
-  onGoToPassage: (passage: Passage) => void;
+  onOpenNote: (id: string) => void;
 }
 
 export function Study({
@@ -46,7 +47,7 @@ export function Study({
   noteDraft,
   onNoteDraft,
   openedNote,
-  onGoToPassage,
+  onOpenNote,
 }: Props) {
   return (
     <aside className="study" aria-label="Study">
@@ -71,7 +72,8 @@ export function Study({
             draft={noteDraft}
             onDraft={onNoteDraft}
             opened={openedNote}
-            onGoToPassage={onGoToPassage}
+            onOpen={onOpenNote}
+            onGoToBlock={onGoToBlock}
           />
         )}
         {tab === 'Links' && (

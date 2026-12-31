@@ -3,7 +3,14 @@ import { RouterProvider } from '@tanstack/react-router';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Block, Book, LibrarySource, Reading, Source } from './api.ts';
+import type {
+  Block,
+  Book,
+  LibrarySource,
+  Note,
+  Reading,
+  Source,
+} from './api.ts';
 import { createQueryClient } from './query-client.ts';
 import { createAppRouter } from './router.tsx';
 
@@ -389,7 +396,7 @@ describe('leitura', () => {
         'PUT /api/sources/freud/position': () =>
           new Response(null, { status: 204 }),
         '/api/sources/freud/maps': () => Response.json([]),
-        '/api/sources/freud/notes': () => Response.json([]),
+        '/api/notes': () => Response.json([]),
         ...routes,
       },
       '/read/freud',
@@ -490,8 +497,62 @@ describe('leitura', () => {
   });
 
   describe('notas', () => {
-    const NOTE = { id: 'n1', text: 'Old words.', passage: PASSAGE };
-    const url = '/api/sources/freud/notes';
+    const IN_FREUD = {
+      ...PASSAGE,
+      id: 'x1',
+      sourceId: 'freud',
+      sourceTitle: FREUD.title,
+      language: 'de',
+    };
+    const NOTE: Note = {
+      id: 'n1',
+      text: 'Old words.',
+      sourceId: 'freud',
+      sourceTitle: FREUD.title,
+      passages: [IN_FREUD],
+    };
+    const ELSEWHERE: Note = {
+      ...NOTE,
+      id: 'n2',
+      text: 'Sobre o hábito.',
+      sourceId: 'hegel',
+      sourceTitle: 'Philosophy of Mind',
+      passages: [
+        {
+          ...IN_FREUD,
+          id: 'x2',
+          sourceId: 'hegel',
+          sourceTitle: 'Philosophy of Mind',
+          startBlockId: 'h1',
+          endBlockId: 'h1',
+          quote: 'second nature',
+        },
+      ],
+    };
+    const GONE: Note = {
+      ...NOTE,
+      id: 'n3',
+      text: 'Lost book.',
+      sourceId: null,
+      sourceTitle: 'Symposium',
+      passages: [
+        {
+          ...IN_FREUD,
+          id: 'x3',
+          sourceId: null,
+          sourceTitle: 'Symposium',
+          startBlockId: null,
+          endBlockId: null,
+          quote: 'love of wisdom',
+        },
+      ],
+    };
+    const url = '/api/notes';
+    const openNotes = (notes: Note[], routes = {}) =>
+      open(
+        { ...signedIn, [url]: () => Response.json(notes), ...routes },
+        '/notes',
+      );
 
     it('escreve sobre um trecho, salva sozinha e abre pelo texto', async () => {
       const saved: { text: string; passage: unknown }[] = [];
@@ -512,7 +573,9 @@ describe('leitura', () => {
       expect(
         await screen.findByText('Saved', {}, { timeout: 2000 }),
       ).toBeTruthy();
-      expect(saved).toEqual([{ text: 'One two', passage: PASSAGE }]);
+      expect(saved).toMatchObject([
+        { text: 'One two', sourceId: 'freud', passage: PASSAGE },
+      ]);
 
       // Sair da aba na mesma hora não perde as últimas palavras.
       fireEvent.change(field, { target: { value: 'One two three' } });
@@ -568,6 +631,147 @@ describe('leitura', () => {
       fireEvent.click(await button('New note'));
       fireEvent.click(await button('Remove'));
       expect(screen.queryByLabelText('Note')).toBeNull();
+    });
+
+    it('no livro, mostra só as notas dele, na ordem do texto', async () => {
+      const later = {
+        ...NOTE,
+        id: 'n4',
+        text: 'Later.',
+        passages: [{ ...IN_FREUD, startBlockId: 'b3', endBlockId: 'b3' }],
+      };
+      openBook(BOOK, {
+        [url]: () => Response.json([later, ELSEWHERE, NOTE]),
+      });
+      fireEvent.click(await screen.findByRole('tab', { name: 'Notes' }));
+      const fields =
+        await screen.findAllByLabelText<HTMLTextAreaElement>(/^Note on/);
+      expect(fields.map((f) => f.value)).toEqual(['Old words.', 'Later.']);
+    });
+
+    it('junta um trecho a uma nota de outro livro', async () => {
+      const added: unknown[] = [];
+      let works = false;
+      vi.spyOn(crypto, 'randomUUID').mockReturnValue('0-0-0-0-1');
+      openBook(BOOK, {
+        [url]: () => Response.json([ELSEWHERE, GONE]),
+        [`PUT ${url}/n2/passages/0-0-0-0-1`]: (init?: RequestInit) => {
+          if (!works) return failure(500, 'unknown');
+          added.push(JSON.parse(init?.body as string));
+          return new Response(null, { status: 204 });
+        },
+      });
+      const text = (await screen.findByText('dois')).firstChild!;
+      document.getSelection()?.setBaseAndExtent(text, 0, text, 4);
+      fireEvent.click(await button('Add note'));
+      fireEvent.click(await button('Add this passage to an existing note'));
+      const search = screen.getByLabelText('Search your notes');
+      fireEvent.change(search, { target: { value: 'HABITO' } });
+      expect(screen.queryByText('Lost book.')).toBeNull();
+      const choice = await screen.findByRole('button', { name: /hábito/ });
+      fireEvent.click(choice);
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        'wasn’t added',
+      );
+      works = true;
+      fireEvent.click(choice);
+
+      // A nota abre com os dois trechos, e o do outro livro leva até ele.
+      const field = await screen.findByLabelText<HTMLTextAreaElement>(
+        'Note on: second nature',
+      );
+      expect(document.activeElement).toBe(field);
+      expect(field.selectionStart).toBe(ELSEWHERE.text.length);
+      expect(added).toMatchObject([{ ...PASSAGE, sourceId: 'freud' }]);
+      expect(document.querySelector('[data-note="n2"]')).toBeTruthy();
+      const link = screen.getByRole('link', { name: 'Philosophy of Mind' });
+      expect(link.getAttribute('href')).toBe('/read/hegel?at=h1');
+    });
+
+    it('a página reúne as notas de todos os livros, com busca', async () => {
+      const saved: string[] = [];
+      openNotes([NOTE, ELSEWHERE, GONE], {
+        [`PUT ${url}/n2`]: (init?: RequestInit) => {
+          saved.push((JSON.parse(init?.body as string) as Note).text);
+          return new Response(null, { status: 204 });
+        },
+      });
+      expect(await screen.findByText('3 notes')).toBeTruthy();
+      expect(
+        screen.getByText('Symposium, no longer in your library'),
+      ).toBeTruthy();
+
+      const search = screen.getByLabelText('Search your notes');
+      fireEvent.change(search, { target: { value: 'nature habito' } });
+      expect(await screen.findByText('1 of 3 notes')).toBeTruthy();
+      // Editar a nota não a tira da tela, mesmo sem as palavras da busca.
+      const field = screen.getByLabelText('Note on: second nature');
+      fireEvent.change(field, { target: { value: 'Outra coisa.' } });
+      fireEvent.blur(field);
+      expect(await screen.findByText('Saved')).toBeTruthy();
+      expect(saved).toEqual(['Outra coisa.']);
+      expect(field.isConnected).toBe(true);
+
+      fireEvent.change(search, { target: { value: 'nothing like this' } });
+      expect(await screen.findByText(/No note has all/)).toBeTruthy();
+    });
+
+    it('tira um trecho da nota depois de confirmar', async () => {
+      const both = {
+        ...NOTE,
+        passages: [IN_FREUD, ...ELSEWHERE.passages],
+      };
+      openNotes([both], {
+        [`DELETE ${url}/n1/passages/x2`]: () =>
+          new Response(null, { status: 204 }),
+      });
+      fireEvent.click(await button('Remove passage: second nature'));
+      fireEvent.click(await button('Take it out'));
+      await vi.waitFor(() =>
+        expect(screen.queryByText('second nature')).toBeNull(),
+      );
+      // Com um trecho só, não há o que tirar.
+      expect(screen.queryByRole('button', { name: /passage/ })).toBeNull();
+    });
+
+    it('quem sai do livro ainda escrevendo encontra o texto novo', async () => {
+      let text = NOTE.text;
+      let finish = () => {};
+      openBook(BOOK, {
+        [url]: () => Response.json([{ ...NOTE, text }]),
+        [`PUT ${url}/n1`]: async (init?: RequestInit) => {
+          await new Promise<void>((resolve) => (finish = resolve));
+          text = (JSON.parse(init?.body as string) as Note).text;
+          return new Response(null, { status: 204 });
+        },
+      });
+      fireEvent.click(await screen.findByRole('tab', { name: 'Notes' }));
+      const field = await screen.findByLabelText('Note on: dois');
+      fireEvent.change(field, { target: { value: 'Newest.' } });
+      // Pela biblioteca, a lista de notas é buscada de novo.
+      fireEvent.click(screen.getByRole('link', { name: 'Library' }));
+      fireEvent.click(await screen.findByRole('link', { name: 'Notes' }));
+      expect(await screen.findByText('Opening your notes…')).toBeTruthy();
+      await vi.waitFor(() => {
+        finish();
+        expect(screen.getByDisplayValue('Newest.')).toBeTruthy();
+      });
+    });
+
+    it('um texto que não foi salvo continua lá na outra tela', async () => {
+      openBook(BOOK, {
+        [url]: () => Response.json([NOTE]),
+        [`PUT ${url}/n1`]: () => failure(409, 'text_mismatch'),
+      });
+      fireEvent.click(await screen.findByRole('tab', { name: 'Notes' }));
+      const field = await screen.findByLabelText('Note on: dois');
+      fireEvent.change(field, { target: { value: 'Unsaved.' } });
+      fireEvent.click(screen.getByRole('link', { name: 'Library' }));
+      fireEvent.click(await screen.findByRole('link', { name: 'Notes' }));
+      expect(await screen.findByDisplayValue('Unsaved.')).toBeTruthy();
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        'isn’t saved',
+      );
     });
   });
 

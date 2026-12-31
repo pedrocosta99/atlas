@@ -29,6 +29,7 @@ export function Library() {
       <header>
         <h1>Atlas</h1>
         <div className="account">
+          <Link to="/notes">Notes</Link>
           {session.data?.status === 'signed-in' && (
             <>
               {session.data.user.admin && <Link to="/metrics">Metrics</Link>}
